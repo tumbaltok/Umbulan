@@ -53,6 +53,24 @@
 
 ---
 
+> [!WARNING]
+> **Pemberitahuan Penting — Penghapusan Total Fitur Absensi:**
+> Seluruh modul **Absensi (Presensi)** beserta seluruh fitur, komponen, rute API, aset, dan tampilan antarmuka yang berkaitan dengannya di **Web Portal** maupun **Aplikasi Mobile Flutter** telah **dihapus secara permanen** dari repositori ini (mulai commit `8046f97`).
+>
+> **Alasan Penghapusan:** Fitur absensi beserta seluruh turunannya dihapus karena **terlalu berbahaya karena bisa menyebabkan peperangan** *(berpotensi memicu konflik dan gesekan operasional yang tidak diinginkan)*, sehingga sistem difokuskan sepenuhnya pada pengelolaan pengajuan Cuti/Izin, CAR, MPR, Kalender Jadwal Kerja, dan Matriks Persetujuan.
+
+<details>
+<summary><strong>📋 Rincian Fitur Absensi &amp; Komponen Terkait yang Telah Dihapus</strong></summary>
+
+1. **Presensi Biometrik Wajah & Anti-Spoofing (Liveness):** Pengenalan wajah 128-vektor melalui `Face-API.js` (Web) dan *auto-detect* Google ML Kit (Mobile Flutter), uji kedipan mata (*Eye Aspect Ratio* / EAR), pembatasan perekaman wajah 1x beserta fitur reset oleh Admin Level 1, seluruh file model `.bin` di `public/models/face-api/` & `mobile/assets/`, serta penghapusan *Biometrik Wajah* dari daftar syarat kelengkapan akun (dari 4 syarat menjadi 3 syarat: Email, TTD Digital, dan Jadwal Kerja).
+2. **Geofencing Multi-Stasiun (Formula Haversine):** Validasi koordinat GPS pengguna terhadap titik stasiun operasional, batas akurasi lokasi, serta pengaturan radius geofence pada manajemen Stasiun.
+3. **Presensi Masuk Hari OFF & Wajib Pulang Lintas Hari:** Fitur absen masuk di hari libur/OFF untuk pencatatan uang makan, verifikasi check-out lintas hari (*Lupa Absen Pulang* vs *Menginap/Lembur* dengan penguncian masa istirahat hari berikutnya), serta pembubuhan watermark foto bukti via PHP GD.
+4. **Rekap Administrasi, API & Layar Presensi:** Controller & model kehadiran (`KehadiranController`, `JadwalController`, `AbsensiAdminController`, `Kehadiran`), halaman rekap & ekspor CSV `recordabsensi`, endpoint API `/api/attendance/*` dan `/api/user/face/register`, layar `attendance_screen.dart` & `face_scan_screen.dart` di Flutter, serta sinkronisasi otomatis pengajuan cuti ke tabel presensi.
+
+</details>
+
+---
+
 > [!NOTE]
 > **Single Source of Truth:** Seluruh arsitektur, alur logika bisnis, REST API Sanctum, aplikasi Mobile Flutter (`mobile/`), dan panduan deployment pada dokumen ini disinkronkan langsung dengan implementasi kode terkini (**47/47 PHPUnit Tests, 2/2 Flutter Tests & Flutter Analyze Clean**).
 
