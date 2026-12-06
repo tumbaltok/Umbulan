@@ -198,7 +198,7 @@
                                 @if(!empty($item->dokumen_pendukung))
                                     <div class="mt-1.5">
                                         <button type="button"
-                                                data-url="{{ asset('storage/' . $item->dokumen_pendukung) }}"
+                                                data-url="{{ route('attachments.show', ['module' => 'cuti', 'id' => $item->id]) }}"
                                                 onclick="bukaPratinjauLampiran(this.getAttribute('data-url'))"
                                                 class="inline-flex items-center gap-1.5 text-[11px] text-sky-700 dark:text-sky-300 hover:text-sky-800 font-bold bg-sky-50 dark:bg-sky-950/60 px-2.5 py-1 rounded-lg border border-sky-200 dark:border-sky-800 shadow-2xs hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-all cursor-pointer">
                                             <i class="fa-solid fa-paperclip text-sky-600 dark:text-sky-400"></i>

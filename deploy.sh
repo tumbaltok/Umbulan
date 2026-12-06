@@ -37,8 +37,17 @@ elif [ -f "/www/server/php/83/bin/composer" ]; then
 elif [ -f "$APP_DIR/composer.phar" ]; then
     COMPOSER_CMD="$PHP_BIN $APP_DIR/composer.phar"
 else
-    echo "📥 [COMPOSER] Mengunduh composer.phar otomatis..."
-    curl -sS https://getcomposer.org/installer | $PHP_BIN
+    echo "📥 [COMPOSER] Mengunduh composer.phar dengan verifikasi SHA-384..."
+    EXPECTED_CHECKSUM="$($PHP_BIN -r 'copy("https://composer.github.io/installer.sig", "php://stdout");')"
+    $PHP_BIN -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+    ACTUAL_CHECKSUM="$($PHP_BIN -r "echo hash_file('sha384', 'composer-setup.php');")"
+    if [ "$EXPECTED_CHECKSUM" != "$ACTUAL_CHECKSUM" ]; then
+        echo "❌ [ERROR] Verifikasi checksum installer Composer gagal!"
+        rm -f composer-setup.php
+        exit 1
+    fi
+    $PHP_BIN composer-setup.php --quiet
+    rm -f composer-setup.php
     COMPOSER_CMD="$PHP_BIN $APP_DIR/composer.phar"
 fi
 

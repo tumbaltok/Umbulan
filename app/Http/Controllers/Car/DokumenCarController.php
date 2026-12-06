@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Car;
 use App\Http\Controllers\Controller;
 use App\Models\Car\PengajuanCar;
 use App\Models\User\User;
+use App\Services\SecureFileService;
+use App\Services\SecurityTelemetryService;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class DokumenCarController extends Controller
@@ -20,13 +22,13 @@ class DokumenCarController extends Controller
         ])->findOrFail($id);
 
         $user = auth()->user();
-        $isOwner = ((int)$car->user_id === (int)$user->id);
-        $isAdmin = $user->isLevel1();
-        $isApprover = $user->isLevel2()
-            || ((int)$car->approver_tahap_1_id === (int)$user->id)
-            || ((int)$car->approver_tahap_2_id === (int)$user->id);
-
-        if (!$isOwner && !$isAdmin && !$isApprover) {
+        if (!app(SecureFileService::class)->isUserAuthorizedForSubmission($user, $car, 'car')) {
+            app(SecurityTelemetryService::class)->record(
+                'idor_access_blocked',
+                'high',
+                "Percobaan akses cetak CAR ID {$car->id} ilegal oleh User ID {$user->id}.",
+                ['user_id' => $user->id, 'target_type' => PengajuanCar::class, 'target_id' => $car->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+            );
             abort(403, 'Akses ditolak: Anda tidak memiliki hak untuk mencetak dokumen CAR ini.');
         }
 
@@ -72,62 +74,9 @@ class DokumenCarController extends Controller
         return $pdf->stream('CAR_' . sprintf('%03d', $car->id) . '.pdf');
     }
 
-    // [SEC-07 FIX] Mengonversi path file gambar menjadi Base64 dengan proteksi ketat Path Traversal
+    // [SEC-07 FIX] Mengonversi path file gambar menjadi Base64 via SecureFileService
     private function imageToBase64(?string $path): ?string
     {
-        if (empty($path)) {
-            return null;
-        }
-
-        // 1. Sanitasi traversal sequences
-        $sanitized = str_replace(['../', '..\\', "\0"], '', $path);
-        $cleanRelative = ltrim($sanitized, '/\\');
-
-        // 2. Batasi root direktori yang sah
-        $allowedBases = [
-            realpath(storage_path('app/public')),
-            realpath(public_path('images')),
-            realpath(public_path('storage')),
-        ];
-        $allowedBases = array_filter($allowedBases);
-
-        $targetFile = null;
-        foreach ($allowedBases as $base) {
-            $candidate = realpath($base . DIRECTORY_SEPARATOR . $cleanRelative);
-            if ($candidate && is_file($candidate)) {
-                foreach ($allowedBases as $b) {
-                    if (str_starts_with($candidate, $b)) {
-                        $targetFile = $candidate;
-                        break 2;
-                    }
-                }
-            }
-        }
-
-        if (!$targetFile) {
-            $candidateDirect = realpath($path);
-            if ($candidateDirect && is_file($candidateDirect)) {
-                foreach ($allowedBases as $b) {
-                    if (str_starts_with($candidateDirect, $b)) {
-                        $targetFile = $candidateDirect;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (!$targetFile || !file_exists($targetFile)) {
-            return null;
-        }
-
-        // 3. Batasi hanya ekstensi gambar yang sah
-        $ext = strtolower(pathinfo($targetFile, PATHINFO_EXTENSION));
-        if (!in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'svg'])) {
-            return null;
-        }
-
-        $type = ($ext === 'svg') ? 'svg+xml' : $ext;
-        $data = file_get_contents($targetFile);
-        return 'data:image/' . $type . ';base64,' . base64_encode($data);
+        return app(SecureFileService::class)->imageToBase64($path);
     }
 }

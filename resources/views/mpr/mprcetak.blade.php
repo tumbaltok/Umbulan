@@ -332,11 +332,12 @@
     {{-- 8. Lampiran Dokumen Pendukung --}}
     @if($mpr->dokumen_pendukung)
         @php
-            $pathFile = storage_path('app/public/' . $mpr->dokumen_pendukung);
-            $ekstensi = strtolower(pathinfo($pathFile, PATHINFO_EXTENSION));
+            $secureFileService = app(\App\Services\SecureFileService::class);
+            $pathFile = $secureFileService->resolvePath($mpr->dokumen_pendukung);
+            $ekstensi = $pathFile ? strtolower(pathinfo($pathFile, PATHINFO_EXTENSION)) : '';
         @endphp
 
-        @if(file_exists($pathFile))
+        @if($pathFile && file_exists($pathFile))
             <div style="page-break-before: always; margin-top: 15px;">
                 <div style="font-size: 10pt; font-weight: bold; color: #000; border-bottom: 2px solid #000; padding-bottom: 5px; margin-bottom: 12px;">
                     LAMPIRAN DOKUMEN PENDUKUNG MPR (NO: {{ $mpr->nomor_mpr }})
@@ -344,7 +345,7 @@
 
                 @if(in_array($ekstensi, ['jpg', 'jpeg', 'png', 'webp']))
                     <div style="text-align: center; padding: 8px;">
-                        <img src="{{ public_path('storage/' . $mpr->dokumen_pendukung) }}" style="max-width: 100%; max-height: 520px; object-fit: contain;">
+                        <img src="{{ $pathFile }}" style="max-width: 100%; max-height: 520px; object-fit: contain;">
                     </div>
                 @elseif($ekstensi === 'pdf')
                     <div style="text-align: center; padding: 15px; background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px;">

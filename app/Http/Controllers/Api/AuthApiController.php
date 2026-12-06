@@ -11,6 +11,7 @@ use App\Models\User\Role;
 use App\Models\User\Station;
 use App\Models\User\User;
 use App\Models\User\UserDevice;
+use App\Services\SecurityTelemetryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 
 class AuthApiController extends Controller
 {
@@ -37,11 +39,33 @@ class AuthApiController extends Controller
             'platform' => 'nullable|string|in:android,ios,web',
         ]);
 
+        $telemetry = app(SecurityTelemetryService::class);
         $email = strtolower(trim($validated['email']));
+        $ipSprayKey = 'api-login-ip-spray:' . $request->ip();
         $throttleKey = 'api-login:' . $email . '|' . $request->ip();
+
+        if (RateLimiter::tooManyAttempts($ipSprayKey, 10)) {
+            $seconds = RateLimiter::availableIn($ipSprayKey);
+            $telemetry->record(
+                'password_spray_detected',
+                'high',
+                "Indikasi password spraying API terdeteksi dari IP {$request->ip()}.",
+                ['request' => $request, 'status_code' => 429, 'soar_action' => 'ip_rate_limited', 'context' => ['email' => $email]]
+            );
+            return response()->json([
+                'status' => 'error',
+                'message' => "Terlalu banyak percobaan login dari jaringan Anda. Coba lagi dalam {$seconds} detik.",
+            ], 429);
+        }
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
+            $telemetry->record(
+                'api_login_throttled',
+                'medium',
+                "Batas percobaan login API terlampaui dari IP {$request->ip()}.",
+                ['request' => $request, 'status_code' => 429, 'soar_action' => 'account_rate_limited', 'context' => ['email' => $email]]
+            );
             return response()->json([
                 'status' => 'error',
                 'message' => "Terlalu banyak percobaan login. Coba lagi dalam {$seconds} detik.",
@@ -52,6 +76,13 @@ class AuthApiController extends Controller
 
         if (!$user || !Hash::check($validated['password'], $user->password)) {
             RateLimiter::hit($throttleKey, 60);
+            RateLimiter::hit($ipSprayKey, 300);
+            $telemetry->record(
+                'api_login_failed',
+                'medium',
+                "Gagal login API untuk akun {$telemetry->maskEmail($email)}.",
+                ['request' => $request, 'user_id' => $user?->id, 'status_code' => 401, 'context' => ['email' => $email]]
+            );
             return response()->json([
                 'status' => 'error',
                 'message' => 'Email atau kata sandi tidak sesuai.',
@@ -59,6 +90,12 @@ class AuthApiController extends Controller
         }
 
         RateLimiter::clear($throttleKey);
+        $telemetry->record(
+            'api_login_success',
+            'info',
+            "User ID {$user->id} berhasil login via API.",
+            ['request' => $request, 'user_id' => $user->id, 'status_code' => 200, 'context' => ['email' => $email, 'platform' => $validated['platform'] ?? 'android']]
+        );
 
         if (!empty($validated['fcm_token'])) {
             $this->registerDeviceToken(
@@ -92,7 +129,7 @@ class AuthApiController extends Controller
             'name' => 'required|string|max:255',
             'nip' => 'nullable|string|max:50|unique:users,nip',
             'email' => 'required|email|max:255|unique:users,email',
-            'password' => 'required|string|min:8|confirmed',
+            'password' => ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers()],
             'station_id' => 'required|exists:stations,id',
             'gender_id' => 'nullable|in:1,2',
             'schedule_type' => 'required|string|in:normal,roster',
@@ -461,7 +498,7 @@ class AuthApiController extends Controller
         $validated = $request->validate([
             'identity' => 'required|string|max:255',
             'otp' => 'required|string|digits:6',
-            'password' => 'required|string|min:8|confirmed',
+            'password' => ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers()],
         ]);
 
         $identity = trim($validated['identity']);

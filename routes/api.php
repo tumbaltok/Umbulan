@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthApiController;
 use App\Http\Controllers\Api\DashboardApiController;
 use App\Http\Controllers\Api\NotificationApiController;
 use App\Http\Controllers\Api\PengajuanApiController;
+use App\Http\Controllers\SecureAttachmentController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -14,13 +15,13 @@ use Illuminate\Support\Facades\Route;
 */
 
 // Endpoint Publik (Tanpa Token)
-Route::post('/login', [AuthApiController::class, 'login'])->name('api.login');
-Route::post('/register', [AuthApiController::class, 'register'])->name('api.register');
+Route::post('/login', [AuthApiController::class, 'login'])->middleware('throttle:30,5')->name('api.login');
+Route::post('/register', [AuthApiController::class, 'register'])->middleware('throttle:15,5')->name('api.register');
 Route::get('/master-data', [AuthApiController::class, 'masterData'])->name('api.master_data');
 
 Route::prefix('forgot-password')->group(function () {
-    Route::post('/send-otp', [AuthApiController::class, 'sendResetOtp'])->name('api.forgot.send_otp');
-    Route::post('/reset', [AuthApiController::class, 'resetPassword'])->name('api.forgot.reset');
+    Route::post('/send-otp', [AuthApiController::class, 'sendResetOtp'])->middleware('throttle:10,5')->name('api.forgot.send_otp');
+    Route::post('/reset', [AuthApiController::class, 'resetPassword'])->middleware('throttle:10,5')->name('api.forgot.reset');
 });
 
 // Endpoint Terproteksi Bearer Token Sanctum
@@ -51,6 +52,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/cuti/jenis', [PengajuanApiController::class, 'jenisCuti'])->name('api.cuti.jenis');
 
     // Pengajuan Cuti, CAR & MPR (Memerlukan 3 Syarat Kesiapan Akun)
+    Route::get('/attachments/{module}/{id}/{detailId?}', [SecureAttachmentController::class, 'show'])
+        ->where(['module' => 'cuti|car|mpr', 'id' => '[0-9]+', 'detailId' => '[0-9]+'])
+        ->name('api.attachments.show');
+
     Route::middleware('account.complete')->group(function () {
         Route::get('/cuti', [PengajuanApiController::class, 'cutiIndex'])->name('api.cuti.index');
         Route::post('/cuti', [PengajuanApiController::class, 'cutiStore'])->name('api.cuti.store');

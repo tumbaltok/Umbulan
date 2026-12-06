@@ -9,11 +9,13 @@ use App\Models\Cuti\PengajuanCuti;
 use App\Models\Cuti\SaldoCuti;
 use App\Models\Mpr\PengajuanMpr;
 use App\Services\ApprovalRoutingService;
+use App\Services\SecurityTelemetryService;
 use App\Traits\CutiHelperTrait;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ApprovalApiController extends Controller
 {
@@ -123,6 +125,19 @@ class ApprovalApiController extends Controller
             $authCheck = $this->approvalRouting->isUserAuthorizedToApprove($user, $submission, $module);
             if (!$authCheck['authorized']) {
                 DB::rollBack();
+                app(SecurityTelemetryService::class)->record(
+                    'unauthorized_approval_attempt',
+                    'high',
+                    "Percobaan approval API tidak sah oleh User ID {$user->id} terhadap {$module} ID {$id}.",
+                    [
+                        'request' => $request,
+                        'user_id' => $user->id,
+                        'target_type' => $modelClass,
+                        'target_id' => $id,
+                        'status_code' => 403,
+                        'soar_action' => 'blocked_403',
+                    ]
+                );
                 return response()->json([
                     'status' => 'error',
                     'message' => $authCheck['reason'] ?? 'Anda tidak berwenang memproses pengajuan ini.',
@@ -188,9 +203,10 @@ class ApprovalApiController extends Controller
             DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
+            Log::error("Gagal memproses approval API {$module} ID {$id}: " . $e->getMessage());
             return response()->json([
                 'status' => 'error',
-                'message' => 'Gagal memproses persetujuan: ' . $e->getMessage(),
+                'message' => 'Terjadi kesalahan sistem saat memproses persetujuan.',
             ], 500);
         }
 

@@ -562,10 +562,10 @@
 
 <script>
     var roleTambahIndex = 0;
-    var sessionSuccess   = {!! json_encode(session('success')) !!};
-    var sessionError     = {!! json_encode(session('error')) !!};
-    var validationErrors = {!! json_encode((isset($errors) && method_exists($errors, 'all')) ? $errors->all() : []) !!};
-    var rawRolesData     = {!! json_encode($daftarRole ?? []) !!};
+    var sessionSuccess   = @json(session('success'));
+    var sessionError     = @json(session('error'));
+    var validationErrors = @json((isset($errors) && method_exists($errors, 'all')) ? $errors->all() : []);
+    var rawRolesData     = @json($daftarRole ?? []);
 
     function toggleModalCutiStep(levels) {
         const box = document.getElementById('modal_box_cuti_step2');
@@ -612,7 +612,7 @@
                 window.mermaid.initialize({
                     startOnLoad: false,
                     theme: 'default',
-                    securityLevel: 'loose'
+                    securityLevel: 'strict'
                 });
                 window.__mermaidInitialized = true;
             }
@@ -629,7 +629,7 @@
                     window.mermaid.initialize({
                         startOnLoad: false,
                         theme: 'default',
-                        securityLevel: 'loose'
+                        securityLevel: 'strict'
                     });
                     window.__mermaidInitialized = true;
                 }

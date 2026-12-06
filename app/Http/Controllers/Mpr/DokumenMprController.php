@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Mpr;
 use App\Http\Controllers\Controller;
 use App\Models\Mpr\PengajuanMpr;
 use App\Models\User\User;
+use App\Services\SecureFileService;
+use App\Services\SecurityTelemetryService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 
@@ -16,13 +18,13 @@ class DokumenMprController extends Controller
         $mpr = PengajuanMpr::with(['user.role', 'user.station', 'supervisor', 'manager', 'items'])->findOrFail($id);
 
         $user = auth()->user();
-        $isOwner = ((int)$mpr->user_id === (int)$user->id);
-        $isAdmin = $user->isLevel1();
-        $isApprover = $user->isLevel2()
-            || ((int)$mpr->approver_tahap_1_id === (int)$user->id)
-            || ((int)$mpr->approver_tahap_2_id === (int)$user->id);
-
-        if (!$isOwner && !$isAdmin && !$isApprover) {
+        if (!app(SecureFileService::class)->isUserAuthorizedForSubmission($user, $mpr, 'mpr')) {
+            app(SecurityTelemetryService::class)->record(
+                'idor_access_blocked',
+                'high',
+                "Percobaan akses cetak MPR ID {$mpr->id} ilegal oleh User ID {$user->id}.",
+                ['user_id' => $user->id, 'target_type' => PengajuanMpr::class, 'target_id' => $mpr->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+            );
             abort(403, 'Akses ditolak: Anda tidak memiliki hak untuk mencetak dokumen MPR ini.');
         }
 
@@ -136,67 +138,9 @@ class DokumenMprController extends Controller
         return $pdf->stream('MPR-' . str_replace('/', '-', $mpr->nomor_mpr) . '.pdf');
     }
 
-    // [SEC-07 FIX] Mengonversi path file gambar menjadi Base64 dengan proteksi ketat Path Traversal
+    // [SEC-07 FIX] Mengonversi path file gambar menjadi Base64 via SecureFileService
     private function imageToBase64(?string $relativePath): ?string
     {
-        if (empty($relativePath)) {
-            return null;
-        }
-
-        // 1. Sanitasi traversal sequences
-        $sanitized = str_replace(['../', '..\\', "\0"], '', $relativePath);
-        $cleanRelative = ltrim($sanitized, '/\\');
-
-        // 2. Batasi root direktori yang sah
-        $allowedBases = [
-            realpath(storage_path('app/public')),
-            realpath(public_path('images')),
-            realpath(public_path('storage')),
-        ];
-        $allowedBases = array_filter($allowedBases);
-
-        $targetFile = null;
-        foreach ($allowedBases as $base) {
-            $candidate = realpath($base . DIRECTORY_SEPARATOR . $cleanRelative);
-            if ($candidate && is_file($candidate)) {
-                foreach ($allowedBases as $b) {
-                    if (str_starts_with($candidate, $b)) {
-                        $targetFile = $candidate;
-                        break 2;
-                    }
-                }
-            }
-        }
-
-        if (!$targetFile) {
-            $candidateDirect = realpath($relativePath);
-            if ($candidateDirect && is_file($candidateDirect)) {
-                foreach ($allowedBases as $b) {
-                    if (str_starts_with($candidateDirect, $b)) {
-                        $targetFile = $candidateDirect;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (!$targetFile || !file_exists($targetFile)) {
-            return null;
-        }
-
-        // 3. Batasi hanya ekstensi gambar yang sah
-        $ext = strtolower(pathinfo($targetFile, PATHINFO_EXTENSION));
-        if (!in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'svg'])) {
-            return null;
-        }
-
-        $mime = match ($ext) {
-            'png' => 'image/png',
-            'webp' => 'image/webp',
-            'svg' => 'image/svg+xml',
-            default => 'image/jpeg',
-        };
-
-        return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($targetFile));
+        return app(SecureFileService::class)->imageToBase64($relativePath);
     }
 }

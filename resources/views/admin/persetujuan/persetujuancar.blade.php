@@ -224,7 +224,7 @@
 
                                             @if($item->dokumen_nota_or_proposal)
                                                 <button type="button"
-                                                        data-url="{{ asset('storage/' . $item->dokumen_nota_or_proposal) }}"
+                                                        data-url="{{ route('attachments.show', ['module' => 'car', 'id' => $car->id, 'detailId' => $item->id]) }}"
                                                         onclick="bukaPratinjauDokumen(this.dataset.url)"
                                                         class="self-start sm:self-auto inline-flex items-center gap-1.5 text-[11px] bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 shadow-2xs transition-all cursor-pointer">
                                                     <i class="fa-solid fa-file-invoice text-xs text-sky-600 dark:text-sky-400"></i>

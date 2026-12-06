@@ -1195,7 +1195,7 @@
                 const docArea = document.getElementById("dokumen_render_area");
                 if (docArea) {
                     if (data.dokumen_pendukung) {
-                        const fileUrl = `/storage/${data.dokumen_pendukung}`;
+                        const fileUrl = data.dokumen_url || `/storage/${data.dokumen_pendukung}`;
                         const fileName = data.dokumen_pendukung.split('/').pop();
                         docArea.innerHTML = `
                             <div class="flex items-center justify-between p-3 bg-white dark:bg-slate-900/80 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs gap-3">

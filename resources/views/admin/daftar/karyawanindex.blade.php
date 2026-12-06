@@ -729,7 +729,7 @@
     document.addEventListener("DOMContentLoaded", function() {
         Swal.fire({
             title: 'BERHASIL!',
-            text: "{{ session('success') }}",
+            text: @json(session('success')),
             icon: 'success',
             confirmButtonText: 'OK',
             confirmButtonColor: '#0284c7',
@@ -747,9 +747,9 @@
     var panzoomInstance = null;
     var kRenderCounter = 0;
 
-    // Data Karyawan & Roles langsung diambil dari Controller
-    var rawKaryawanData      = {!! json_encode($daftarKaryawan ?? []) !!};
-    var rawKaryawanRolesData = {!! json_encode($daftarRole ?? []) !!};
+    // Data Karyawan & Roles langsung diambil dari Controller secara aman
+    var rawKaryawanData      = @json($daftarKaryawan ?? []);
+    var rawKaryawanRolesData = @json($daftarRole ?? []);
 
     function ensureMermaidReadyKaryawan(callback) {
         if (typeof window.mermaid !== 'undefined') {
@@ -757,7 +757,7 @@
                 window.mermaid.initialize({
                     startOnLoad: false,
                     theme: 'default',
-                    securityLevel: 'loose',
+                    securityLevel: 'strict',
                     flowchart: {
                         useMaxWidth: true,
                         htmlLabels: true,
@@ -779,7 +779,7 @@
                     window.mermaid.initialize({
                         startOnLoad: false,
                         theme: 'default',
-                        securityLevel: 'loose',
+                        securityLevel: 'strict',
                         flowchart: {
                             useMaxWidth: true,
                             htmlLabels: true,

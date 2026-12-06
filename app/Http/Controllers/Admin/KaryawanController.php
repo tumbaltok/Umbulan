@@ -10,6 +10,7 @@ use App\Models\User\Role;
 use App\Models\User\Station;
 use App\Models\User\User;
 use App\Services\ScheduleService;
+use App\Services\SecurityTelemetryService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -144,6 +145,12 @@ class KaryawanController extends Controller
 
                 $isSubordinate = !empty(array_intersect($targetRoleIds, $subordinateRoleIds));
                 if (! $isSubordinate) {
+                    app(SecurityTelemetryService::class)->record(
+                        'idor_access_blocked',
+                        'high',
+                        "Percobaan IDOR melihat detail karyawan ID {$karyawan->id} oleh User ID {$currentUser->id}.",
+                        ['user_id' => $currentUser->id, 'target_type' => User::class, 'target_id' => $karyawan->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+                    );
                     return response()->json([
                         'message' => 'Akses ditolak: Anda tidak memiliki wewenang untuk mengakses rincian data karyawan ini.',
                     ], 403);
@@ -259,8 +266,27 @@ class KaryawanController extends Controller
         if ($request->filled('level')) {
             $updateData['level'] = (int)$request->level;
         }
+        $oldLevel = (int) $karyawan->level;
         if (!empty($updateData)) {
             $karyawan->update($updateData);
+        }
+
+        if ($request->filled('level') && $oldLevel !== (int) $request->level) {
+            $telemetry = app(SecurityTelemetryService::class);
+            $telemetry->record(
+                'privilege_mutation',
+                'high',
+                "Mutasi hak akses User ID {$karyawan->id} dari Level {$oldLevel} menjadi Level {$request->level} oleh Admin ID {$currentUser->id}.",
+                [
+                    'request' => $request,
+                    'user_id' => $currentUser->id,
+                    'target_type' => User::class,
+                    'target_id' => $karyawan->id,
+                    'soar_action' => 'privilege_changed_tokens_revoked',
+                    'context' => ['old_level' => $oldLevel, 'new_level' => (int) $request->level],
+                ]
+            );
+            $telemetry->revokeAllUserTokens($karyawan, 'privilege_level_changed', $currentUser->id);
         }
 
         // Sinkronisasi Rumah Meter jika karyawan memegang role AREA (PIPELINE)

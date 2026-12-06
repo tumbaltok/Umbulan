@@ -850,7 +850,7 @@
                 @php
                     $isAdminActive = (request()->is('admin/*') || request()->routeIs('admin.*'))
                                     && !request()->is('admin/persetujuan/*');
-                    $isDaftarActive = request()->routeIs('admin.karyawan.*') || request()->routeIs('admin.stations.*') || request()->routeIs('admin.role.*') || request()->routeIs('admin.holidays.*');
+                    $isDaftarActive = request()->routeIs('admin.karyawan.*') || request()->routeIs('admin.stations.*') || request()->routeIs('admin.role.*') || request()->routeIs('admin.holidays.*') || request()->routeIs('admin.security.*');
                     $isRecordActive = request()->is('admin/record/*');
                 @endphp
                     <div class="px-2 pt-3 pb-1 hide-on-collapse">
@@ -909,6 +909,11 @@
                                         class="flex items-center space-x-2 px-3 py-1.5 rounded-lg text-xs transition-all {{ request()->routeIs('admin.holidays.*') ? 'text-sky-700 font-bold bg-sky-50 border border-sky-200 dark:text-sky-300 dark:font-semibold dark:bg-sky-500/15 dark:border-sky-500/30' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/60 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/50' }}">
                                         <span class="w-1 h-1 rounded-full {{ request()->routeIs('admin.holidays.*') ? 'bg-sky-600 dark:bg-sky-400' : 'bg-slate-300 dark:bg-slate-600' }}"></span>
                                         <span class="hide-on-collapse">Hari Libur Nasional</span>
+                                    </a>
+                                    <a href="{{ route('admin.security.index') }}"
+                                        class="flex items-center space-x-2 px-3 py-1.5 rounded-lg text-xs transition-all {{ request()->routeIs('admin.security.*') ? 'text-sky-700 font-bold bg-sky-50 border border-sky-200 dark:text-sky-300 dark:font-semibold dark:bg-sky-500/15 dark:border-sky-500/30' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/60 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/50' }}">
+                                        <span class="w-1 h-1 rounded-full {{ request()->routeIs('admin.security.*') ? 'bg-sky-600 dark:bg-sky-400' : 'bg-slate-300 dark:bg-slate-600' }}"></span>
+                                        <span class="hide-on-collapse">Keamanan &amp; Audit</span>
                                     </a>
                                 </div>
                             </div>
@@ -2013,12 +2018,15 @@
                 window.toggleUkuranModalLampiran();
             }
 
-            if (btnTab) btnTab.href = urlFile;
-            if (btnUnduh) btnUnduh.href = urlFile;
+            const isSafeUrl = typeof urlFile === 'string' && /^(\/(?!\/)|https?:\/\/|blob:)/i.test(urlFile.trim());
+            const safeUrl = isSafeUrl ? urlFile.trim() : '#';
 
-            const ekstensi = urlFile.split('?')[0].split('.').pop().toLowerCase();
+            if (btnTab) btnTab.href = safeUrl;
+            if (btnUnduh) btnUnduh.href = safeUrl;
+
+            const ekstensi = safeUrl.split('?')[0].split('.').pop().toLowerCase();
             const isPdf = isPdfFormated || ekstensi === 'pdf';
-            const isImage = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'].includes(ekstensi);
+            const isImage = ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ekstensi);
 
             if (judulEl) judulEl.innerText = customTitle || (isPdf ? 'Pratinjau Dokumen Cetak' : 'Pratinjau Dokumen');
             if (subjudulEl) subjudulEl.innerText = customSubtitle || 'PT META Adhya Tirta Umbulan • Dokumen resmi';
@@ -2058,26 +2066,37 @@
             document.body.style.overflow = 'hidden';
 
             setTimeout(() => {
+                container.replaceChildren();
+                if (!isSafeUrl) {
+                    const warn = document.createElement('p');
+                    warn.className = 'text-xs text-rose-500 font-semibold p-6';
+                    warn.textContent = 'URL dokumen tidak valid atau diblokir demi keamanan.';
+                    container.appendChild(warn);
+                    return;
+                }
+
                 if (isPdf) {
-                    container.innerHTML = `<iframe src="${urlFile}" class="w-full h-full border-0 bg-white dark:bg-slate-900" allow="autoplay"></iframe>`;
+                    const iframe = document.createElement('iframe');
+                    iframe.src = safeUrl;
+                    iframe.className = 'w-full h-full border-0 bg-white dark:bg-slate-900';
+                    iframe.setAttribute('title', 'Pratinjau Dokumen PDF');
+                    container.appendChild(iframe);
                 } else if (isImage) {
-                    container.innerHTML = `
-                        <div class="w-full h-full flex items-center justify-center p-4 overflow-auto">
-                            <img src="${urlFile}" class="max-w-full max-h-[80vh] rounded-2xl shadow-xl object-contain border border-slate-200/60 dark:border-slate-800" alt="Pratinjau Dokumen">
-                        </div>`;
+                    const wrap = document.createElement('div');
+                    wrap.className = 'w-full h-full flex items-center justify-center p-4 overflow-auto';
+                    const img = document.createElement('img');
+                    img.src = safeUrl;
+                    img.className = 'max-w-full max-h-[80vh] rounded-2xl shadow-xl object-contain border border-slate-200/60 dark:border-slate-800';
+                    img.alt = 'Pratinjau Dokumen';
+                    wrap.appendChild(img);
+                    container.appendChild(wrap);
                 } else {
-                    container.innerHTML = `
-                        <div class="text-center p-8 bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200/80 dark:border-slate-800 max-w-sm mx-4">
-                            <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center text-2xl mb-3 border border-amber-200/60 dark:border-amber-500/30">
-                                <i class="fa-solid fa-file-arrow-down"></i>
-                            </div>
-                            <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100 mb-1">Format Tidak Mendukung Pratinjau</h4>
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Format berkas tidak dapat dipratinjau langsung di dalam browser. Silakan unduh dokumen untuk membukanya.</p>
-                            <a href="${urlFile}" download class="inline-flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition-all shadow-md shadow-sky-600/25 active:scale-95 cursor-pointer">
-                                <i class="fa-solid fa-download text-white"></i> <span class="text-white">Unduh Berkas Sekarang</span>
-                            </a>
-                        </div>
-                    `;
+                    // Route attachment privat (/attachments/...) tanpa ekstensi di URL dapat menampilkan gambar maupun PDF via iframe/embed aman
+                    const iframe = document.createElement('iframe');
+                    iframe.src = safeUrl;
+                    iframe.className = 'w-full h-full border-0 bg-white dark:bg-slate-900';
+                    iframe.setAttribute('title', 'Pratinjau Lampiran');
+                    container.appendChild(iframe);
                 }
             }, 120);
         };

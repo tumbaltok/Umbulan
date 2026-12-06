@@ -13,6 +13,8 @@ use App\Services\ScheduleService;
 use App\Traits\CutiHelperTrait;
 use App\Jobs\SendPushNotification;
 use App\Services\ApprovalRoutingService;
+use App\Services\SecureFileService;
+use App\Services\SecurityTelemetryService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -252,7 +254,7 @@ class PengajuanCutiController extends Controller
 
         $namaDokumen = null;
         if ($request->hasFile('dokumen_pendukung')) {
-            $namaDokumen = $request->file('dokumen_pendukung')->store('dokumen_cuti', 'public');
+            $namaDokumen = $request->file('dokumen_pendukung')->store('dokumen_cuti', 'local');
         }
 
         // PENENTUAN STATUS AWAL BERDASARKAN DYNAMIC APPROVAL RULES DI ROLE PEMOHON
@@ -399,15 +401,13 @@ class PengajuanCutiController extends Controller
         $cuti = PengajuanCuti::with(['jenisCuti', 'subCuti'])->findOrFail($id);
         $user = Auth::user();
 
-        // [C-03 FIX] Validasi Kepemilikan & Hak Akses:
-        // Hanya pemilik pengajuan, Atasan terkait, atau Admin Level 1 yang berhak mengakses
-        $isOwner = ((int)$cuti->user_id === (int)$user->id);
-        $isAdmin = $user->isLevel1();
-        $isApprover = $user->isLevel2()
-            || ((int)$cuti->approver_tahap_1_id === (int)$user->id)
-            || ((int)$cuti->approver_tahap_2_id === (int)$user->id);
-
-        if (!$isOwner && !$isAdmin && !$isApprover) {
+        if (!app(SecureFileService::class)->isUserAuthorizedForSubmission($user, $cuti, 'cuti')) {
+            app(SecurityTelemetryService::class)->record(
+                'idor_access_blocked',
+                'high',
+                "Percobaan akses detail cuti ID {$cuti->id} secara ilegal oleh User ID {$user->id}.",
+                ['user_id' => $user->id, 'target_type' => PengajuanCuti::class, 'target_id' => $cuti->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+            );
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Akses ditolak: Anda tidak memiliki wewenang untuk melihat rincian pengajuan ini.',
@@ -426,6 +426,7 @@ class PengajuanCutiController extends Controller
             'status_akhir' => $cuti->status_akhir,
             'catatan_penolakan' => $cuti->catatan_penolakan,
             'dokumen_pendukung' => $cuti->dokumen_pendukung,
+            'dokumen_url' => $cuti->dokumen_pendukung ? route('attachments.show', ['module' => 'cuti', 'id' => $cuti->id]) : null,
         ]);
     }
 
@@ -435,14 +436,13 @@ class PengajuanCutiController extends Controller
         $pengajuan = PengajuanCuti::with(['user'])->findOrFail($id);
         $user = Auth::user();
 
-        // Validasi Otorisasi: Hanya pemilik, approver terkait, atau Admin Level 1
-        $isOwner = ((int)$pengajuan->user_id === (int)$user->id);
-        $isAdmin = $user->isLevel1();
-        $isApprover = $user->isLevel2()
-            || ((int)$pengajuan->approver_tahap_1_id === (int)$user->id)
-            || ((int)$pengajuan->approver_tahap_2_id === (int)$user->id);
-
-        if (!$isOwner && !$isAdmin && !$isApprover) {
+        if (!app(SecureFileService::class)->isUserAuthorizedForSubmission($user, $pengajuan, 'cuti')) {
+            app(SecurityTelemetryService::class)->record(
+                'idor_access_blocked',
+                'high',
+                "Percobaan akses pratinjau surat cuti ID {$pengajuan->id} ilegal oleh User ID {$user->id}.",
+                ['user_id' => $user->id, 'target_type' => PengajuanCuti::class, 'target_id' => $pengajuan->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+            );
             abort(403, 'Akses ditolak: Anda tidak memiliki hak untuk melihat surat cuti ini.');
         }
 
@@ -470,14 +470,13 @@ class PengajuanCutiController extends Controller
 
         $user = Auth::user();
 
-        // [C-04 FIX] Validasi Otorisasi: Hanya pemilik pengajuan, approver terkait, atau Admin Level 1
-        $isOwner = ((int)$pengajuan->user_id === (int)$user->id);
-        $isAdmin = $user->isLevel1();
-        $isApprover = $user->isLevel2()
-            || ((int)$pengajuan->approver_tahap_1_id === (int)$user->id)
-            || ((int)$pengajuan->approver_tahap_2_id === (int)$user->id);
-
-        if (!$isOwner && !$isAdmin && !$isApprover) {
+        if (!app(SecureFileService::class)->isUserAuthorizedForSubmission($user, $pengajuan, 'cuti')) {
+            app(SecurityTelemetryService::class)->record(
+                'idor_access_blocked',
+                'high',
+                "Percobaan cetak surat cuti ID {$pengajuan->id} ilegal oleh User ID {$user->id}.",
+                ['user_id' => $user->id, 'target_type' => PengajuanCuti::class, 'target_id' => $pengajuan->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+            );
             abort(403, 'Akses ditolak: Anda tidak memiliki hak untuk mencetak surat cuti ini.');
         }
 

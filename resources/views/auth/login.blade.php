@@ -6,9 +6,8 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Portal Masuk Karyawan - PT Meta Adhya Tirta Umbulan</title>
     <link rel="icon" type="image/png" href="{{ asset('images/iconfav.png') }}">
-    <script src="https://cdn.tailwindcss.com"></script>
+    @vite(['resources/css/app.css'])
     <script>
-        tailwind.config = { darkMode: 'class' };
         // Kunci Halaman Auth Selalu Light Mode & pastikan default adalah 'light' jika belum diset
         document.documentElement.classList.remove('dark');
         if (!localStorage.getItem('theme')) {

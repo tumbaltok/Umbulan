@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\SecurityTelemetryService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -39,6 +40,13 @@ class CheckRole
         if ($user->hasRole($allowedRoles)) {
             return $next($request);
         }
+
+        app(SecurityTelemetryService::class)->record(
+            'unauthorized_role_access',
+            'medium',
+            "User ID {$user->id} ditolak mengakses rute berizin role: " . implode(',', $allowedRoles),
+            ['request' => $request, 'user_id' => $user->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+        );
 
         if ($request->expectsJson()) {
             return response()->json([

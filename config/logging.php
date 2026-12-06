@@ -1,5 +1,6 @@
 <?php
 
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -125,6 +126,16 @@ return [
 
         'emergency' => [
             'path' => storage_path('logs/laravel.log'),
+        ],
+
+        'security_siem' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/security-siem.log'),
+            'level' => env('SIEM_LOG_LEVEL', 'info'),
+            'days' => env('SIEM_LOG_DAYS', 90),
+            'formatter' => JsonFormatter::class,
+            'processors' => [PsrLogMessageProcessor::class],
+            'replace_placeholders' => true,
         ],
 
     ],

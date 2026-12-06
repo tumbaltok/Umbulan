@@ -15,6 +15,7 @@ use App\Models\Mpr\PengajuanMprDetail;
 use App\Services\ApprovalRoutingService;
 use App\Services\CalendarScheduleService;
 use App\Services\ScheduleService;
+use App\Services\SecurityTelemetryService;
 use App\Traits\CutiHelperTrait;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
@@ -49,6 +50,25 @@ class PengajuanApiController extends Controller
         ]);
 
         $user = $request->user();
+        $isAdmin = $user->isLevel1()
+            || (int) $user->role_id === 1
+            || $user->hasRole('ADMIN')
+            || $user->roles->contains('id', 1);
+
+        if (!$isAdmin && !empty($user->schedule_type)) {
+            app(SecurityTelemetryService::class)->record(
+                'schedule_lock_bypass_attempt',
+                'high',
+                "[SEC-03 AUDIT] Upaya bypass penguncian jadwal kerja oleh User ID {$user->id} melalui API.",
+                ['request' => $request, 'user_id' => $user->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+            );
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Jadwal kerja Anda terkunci permanen. Hubungi Administrator apabila terdapat kesalahan atau mutasi shift dinas.',
+            ], 403);
+        }
+
         $isNormal = $validated['schedule_type'] === 'normal';
 
         $rosterStartDate = $validated['roster_start_date'] ?? $user->roster_start_date;
@@ -369,7 +389,7 @@ class PengajuanApiController extends Controller
         }
 
         $dokumenPath = $request->hasFile('dokumen_pendukung')
-            ? $request->file('dokumen_pendukung')->store('dokumen_cuti', 'public')
+            ? $request->file('dokumen_pendukung')->store('dokumen_cuti', 'local')
             : null;
 
         $tahunSekarang = (int) $mulai->year;
@@ -607,7 +627,7 @@ class PengajuanApiController extends Controller
         }
 
         $dokumenPath = $request->hasFile('dokumen_pendukung')
-            ? $request->file('dokumen_pendukung')->store('dokumen_mpr', 'public')
+            ? $request->file('dokumen_pendukung')->store('dokumen_mpr', 'local')
             : null;
 
         $pengajuan = DB::transaction(function () use ($validated, $user, $route, $dokumenPath) {

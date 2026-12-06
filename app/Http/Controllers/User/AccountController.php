@@ -7,15 +7,27 @@ use App\Models\User\Gender;
 use App\Models\User\Role;
 use App\Models\User\Station;
 use App\Models\User\User;
+use App\Services\SecurityTelemetryService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rules\Password;
 
 class AccountController extends Controller
 {
+    /**
+     * Mengecek apakah akun memiliki wewenang penuh Administrator.
+     */
+    protected function isAdminUser(User $user): bool
+    {
+        return $user->isLevel1()
+            || (int) $user->role_id === 1
+            || $user->hasRole('ADMIN')
+            || $user->roles->contains('id', 1);
+    }
     // Menampilkan halaman pengaturan akun dan profil pengguna
     public function index()
     {
@@ -57,10 +69,7 @@ class AccountController extends Controller
             ->get();
 
         // Cek hak akses administrator
-        $isAdmin = $user->isLevel1()
-            || (int)$user->role_id === 1
-            || $user->hasRole('ADMIN')
-            || $user->roles->contains('id', 1);
+        $isAdmin = $this->isAdminUser($user);
 
         return view('pengaturan.index', compact(
             'user',
@@ -119,7 +128,7 @@ class AccountController extends Controller
             'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
             'signature' => 'nullable|image|mimes:png,jpg,jpeg|max:2048',
             'current_password' => 'nullable|required_with:new_password',
-            'new_password' => 'nullable|min:8|confirmed',
+            'new_password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()],
             'schedule_type' => 'nullable|in:normal,roster,reguler_5_hari',
             'roster_start_date' => 'nullable|date',
         ]);
@@ -143,10 +152,7 @@ class AccountController extends Controller
             }
 
             // CEK APAKAH PENGGUNA MEMILIKI HAK AKSES ADMINISTRATOR (LEVEL 1 / ROLE ADMIN)
-            $isAdmin = $user->isLevel1()
-                || (int)$user->role_id === 1
-                || $user->hasRole('ADMIN')
-                || $user->roles->contains('id', 1);
+            $isAdmin = $this->isAdminUser($user);
 
             // [H-03 & C-05 FIX] PROTEKSI INTEGRITAS DATA:
             // Field sensitif (gender_id, station_id, level, role, roles) HANYA dapat diubah oleh Administrator (Level 1)
@@ -241,12 +247,15 @@ class AccountController extends Controller
                 Log::warning("[SEC-03 AUDIT] Upaya manipulasi jadwal kerja terkunci oleh User ID {$user->id} ({$user->name}) berhasil dicegah.");
             }
 
-            // SIMPAN PASSWORD BARU
+            // SIMPAN PASSWORD BARU & CABUT TOKEN API LAMA
+            $passwordChanged = false;
             if ($request->filled('new_password')) {
                 if (! Hash::check($request->current_password, $user->password)) {
                     return back()->withErrors(['current_password' => 'Password lama yang Anda masukkan salah.'])->withInput();
                 }
                 $updateData['password'] = Hash::make($request->new_password);
+                $updateData['remember_token'] = \Illuminate\Support\Str::random(60);
+                $passwordChanged = true;
             }
 
             // UPLOAD FOTO PROFIL
@@ -277,6 +286,10 @@ class AccountController extends Controller
             }
 
             $user->update($updateData);
+
+            if ($passwordChanged) {
+                app(SecurityTelemetryService::class)->revokeAllUserTokens($user, 'password_changed_web', $user->id);
+            }
 
             // SINKRONISASI RUMAH METER (KHUSUS ROLE AREA (PIPELINE) & ADMIN ONLY)
             if ($isAdmin) {
@@ -358,6 +371,15 @@ class AccountController extends Controller
         ]);
 
         $user = $request->user();
+        if (!$this->isAdminUser($user) && !empty($user->schedule_type)) {
+            app(SecurityTelemetryService::class)->record(
+                'schedule_lock_bypass_attempt',
+                'high',
+                "[SEC-03 AUDIT] Upaya bypass penguncian shift awal oleh User ID {$user->id}.",
+                ['request' => $request, 'user_id' => $user->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+            );
+            abort(403, 'Jadwal kerja terkunci permanen. Hubungi Administrator apabila terdapat kesalahan atau mutasi shift dinas.');
+        }
         $now = Carbon::now('Asia/Jakarta');
 
         // Tentukan acuan hari Selasa pergantian roster shift
@@ -413,12 +435,22 @@ class AccountController extends Controller
             'roster_start_date' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
+        $user = $request->user();
+        if (!$this->isAdminUser($user) && !empty($user->schedule_type)) {
+            app(SecurityTelemetryService::class)->record(
+                'schedule_lock_bypass_attempt',
+                'high',
+                "[SEC-03 AUDIT] Upaya bypass penguncian jadwal kerja oleh User ID {$user->id}.",
+                ['request' => $request, 'user_id' => $user->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+            );
+            abort(403, 'Jadwal kerja Anda terkunci permanen. Hubungi Administrator apabila terdapat kesalahan atau mutasi dinas resmi.');
+        }
+
         $scheduleType = $request->schedule_type;
         if ($scheduleType === 'reguler_5_hari') {
             $scheduleType = 'normal';
         }
 
-        $user = $request->user();
         $updateData = [
             'schedule_type' => $scheduleType,
         ];

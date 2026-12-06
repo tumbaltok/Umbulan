@@ -139,7 +139,7 @@ class PengajuanCarController extends Controller
 
             $carHeader = PengajuanCar::create([
                 'user_id'               => $user->id,
-                'nomor_car'             => $request->nomor_car ?: $nomorCarAuto,
+                'nomor_car'             => $nomorCarAuto,
                 'tanggal_pengajuan'     => $request->tanggal_pengajuan ?: now()->toDateString(),
                 'alasan_pembelian'      => $request->alasan_pembelian,
                 'note_explanation'      => $request->note_explanation ?: $request->alasan_pembelian,
@@ -156,7 +156,7 @@ class PengajuanCarController extends Controller
                 $pathDokumen = null;
                 if ($request->hasFile("items.{$index}.dokumen_pendukung")) {
                     $file = $request->file("items.{$index}.dokumen_pendukung");
-                    $pathDokumen = $file->store('dokumen_car', 'public');
+                    $pathDokumen = $file->store('dokumen_car', 'local');
                 }
 
                 $qty = (float) $item['jumlah'];
@@ -192,7 +192,8 @@ class PengajuanCarController extends Controller
             return redirect()->route('car.riwayat')->with('success', 'Pengajuan CAR berhasil dikirim.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['error' => 'Gagal menyimpan pengajuan CAR: ' . $e->getMessage()])->withInput();
+            Log::error("Gagal menyimpan pengajuan CAR user ID {$user->id}: " . $e->getMessage());
+            return back()->withErrors(['error' => 'Terjadi kesalahan sistem saat menyimpan pengajuan CAR. Silakan coba kembali.'])->withInput();
         }
     }
 }

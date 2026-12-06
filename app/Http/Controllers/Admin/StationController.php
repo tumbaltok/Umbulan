@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User\Station;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class StationController extends Controller
 {
@@ -144,7 +145,8 @@ class StationController extends Controller
 
             return response()->json($data, 200);
         } catch (\Exception $e) {
-            return response()->json(['status' => 'error', 'message' => 'Terjadi kesalahan sistem: '.$e->getMessage()], 500);
+            Log::error("Gagal mengambil karyawan stasiun ID {$id}: " . $e->getMessage());
+            return response()->json(['status' => 'error', 'message' => 'Terjadi kesalahan sistem saat memuat data stasiun.'], 500);
         }
     }
 }

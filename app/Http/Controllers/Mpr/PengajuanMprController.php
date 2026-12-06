@@ -121,7 +121,7 @@ class PengajuanMprController extends Controller
 
         $namaDokumen = null;
         if ($request->hasFile('dokumen_pendukung')) {
-            $namaDokumen = $request->file('dokumen_pendukung')->store('dokumen_mpr', 'public');
+            $namaDokumen = $request->file('dokumen_pendukung')->store('dokumen_mpr', 'local');
         }
 
         $approvalService = app(ApprovalRoutingService::class);
@@ -142,18 +142,15 @@ class PengajuanMprController extends Controller
 
         DB::beginTransaction();
         try {
-            // [M-01 FIX] Generate nomor MPR secara atomik di dalam transaksi dengan row-locking
+            // [M-01 FIX] Generate nomor MPR secara atomik di dalam transaksi dengan row-locking (otoritatif server)
             $now = Carbon::now();
-            $nomorMpr = $request->nomor_mpr;
-            if (empty($nomorMpr)) {
-                $romawi = [
-                    1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI',
-                    7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'
-                ];
-                $bulanRomawi = $romawi[$now->month] ?? 'I';
-                $urutan = PengajuanMpr::whereYear('tanggal_pengajuan', $now->year)->lockForUpdate()->count() + 1;
-                $nomorMpr = "{$urutan} / META / PAS / MPR / {$bulanRomawi} / {$now->year}";
-            }
+            $romawi = [
+                1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI',
+                7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'
+            ];
+            $bulanRomawi = $romawi[$now->month] ?? 'I';
+            $urutan = PengajuanMpr::whereYear('tanggal_pengajuan', $now->year)->lockForUpdate()->count() + 1;
+            $nomorMpr = "{$urutan} / META / PAS / MPR / {$bulanRomawi} / {$now->year}";
 
             $mpr = PengajuanMpr::create([
                 'user_id'             => $user->id,
@@ -201,8 +198,9 @@ class PengajuanMprController extends Controller
             return redirect()->route('mpr.riwayat')->with('success', 'Pengajuan MPR berhasil dikirim!');
         } catch (\Exception $e) {
             DB::rollBack();
+            Log::error("Gagal menyimpan pengajuan MPR user ID {$user->id}: " . $e->getMessage());
 
-            return back()->withErrors(['error' => 'Gagal menyimpan pengajuan MPR: '.$e->getMessage()])->withInput();
+            return back()->withErrors(['error' => 'Terjadi kesalahan sistem saat menyimpan pengajuan MPR. Silakan coba kembali.'])->withInput();
         }
     }
 }

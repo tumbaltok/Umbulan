@@ -273,7 +273,7 @@
                             $statusAkhir = $car->status_akhir;
                             $nomorDoc = $car->nomor_car ?: ('CAR-' . sprintf('%04d', $car->id));
 
-                            $detailData = $details->map(function($d) {
+                            $detailData = $details->map(function($d) use ($car) {
                                 return [
                                     'nama' => $d->nama_barang,
                                     'jumlah' => (float)$d->jumlah,
@@ -281,7 +281,7 @@
                                     'estimasi_harga' => (float)$d->estimasi_harga,
                                     'ongkir' => (float)$d->ongkir,
                                     'total_harga' => (float)$d->total_harga,
-                                    'dokumen_nota' => $d->dokumen_nota_or_proposal ? asset('storage/' . $d->dokumen_nota_or_proposal) : null,
+                                    'dokumen_nota' => $d->dokumen_nota_or_proposal ? route('attachments.show', ['module' => 'car', 'id' => $car->id, 'detailId' => $d->id]) : null,
                                 ];
                             });
                         @endphp

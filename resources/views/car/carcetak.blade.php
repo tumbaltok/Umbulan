@@ -318,11 +318,12 @@
         @foreach($car->details as $index => $detail)
             @if($detail->dokumen_nota_or_proposal)
                 @php
-                    $pathFile = storage_path('app/public/' . $detail->dokumen_nota_or_proposal);
-                    $ekstensi = strtolower(pathinfo($pathFile, PATHINFO_EXTENSION));
+                    $secureFileService = app(\App\Services\SecureFileService::class);
+                    $pathFile = $secureFileService->resolvePath($detail->dokumen_nota_or_proposal);
+                    $ekstensi = $pathFile ? strtolower(pathinfo($pathFile, PATHINFO_EXTENSION)) : '';
                 @endphp
 
-                @if(file_exists($pathFile))
+                @if($pathFile && file_exists($pathFile))
                     <div style="page-break-inside: avoid; margin-bottom: 20px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px;">
                         <div style="padding-bottom: 5px; margin-bottom: 8px; border-bottom: 1px dashed #cbd5e1;">
                             <span style="font-size: 11px; font-weight: bold; color: #334155; text-transform: uppercase;">

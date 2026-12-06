@@ -2,13 +2,14 @@
 
 namespace App\Models\Holiday;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Holiday extends Model
 {
-    use HasFactory;
+    use HasFactory, Auditable;
 
     protected $table = 'holidays';
 

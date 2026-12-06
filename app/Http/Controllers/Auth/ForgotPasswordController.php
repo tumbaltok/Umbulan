@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Mail\PasswordResetOtpMail;
 use App\Models\User\User;
+use App\Services\SecurityTelemetryService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -323,6 +324,12 @@ class ForgotPasswordController extends Controller
                 : "Kode OTP salah. Anda telah mencapai batas maksimal percobaan.";
 
             Log::warning("[ForgotPassword] Percobaan OTP gagal ke-{$attempts} untuk User ID {$userId} dari IP {$request->ip()}");
+            app(SecurityTelemetryService::class)->record(
+                'otp_verification_failed',
+                $attempts >= 4 ? 'high' : 'medium',
+                "Percobaan OTP pemulihan gagal ke-{$attempts} untuk User ID {$userId}.",
+                ['request' => $request, 'user_id' => $userId, 'status_code' => 400, 'context' => ['attempts' => $attempts]]
+            );
 
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json(['status' => 'error', 'message' => $msg, 'remaining' => $remainingAttempts], 400);
@@ -424,13 +431,19 @@ class ForgotPasswordController extends Controller
             return redirect()->route('login');
         }
 
-        // Update password hash baru
+        // Update password hash baru & cabut seluruh token API aktif
         $user->forceFill([
             'password' => Hash::make($request->password),
             'remember_token' => Str::random(60),
         ])->save();
 
-        Log::info("[ForgotPassword] Kata sandi berhasil diperbarui untuk User ID {$user->id} ({$user->email}) dari IP {$request->ip()}");
+        $telemetry = app(SecurityTelemetryService::class);
+        $telemetry->revokeAllUserTokens($user, 'password_reset_web', $user->id);
+        $telemetry->record('password_reset', 'medium', "Kata sandi akun User ID {$user->id} diperbarui via pemulihan OTP.", [
+            'request' => $request,
+            'user_id' => $user->id,
+            'context' => ['email' => $user->email],
+        ]);
 
         // Bersihkan seluruh sesi pemulihan kata sandi
         session()->forget([

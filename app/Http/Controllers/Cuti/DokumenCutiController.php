@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Cuti;
 
 use App\Http\Controllers\Controller;
 use App\Models\Cuti\PengajuanCuti;
+use App\Services\SecureFileService;
+use App\Services\SecurityTelemetryService;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class DokumenCutiController extends Controller
@@ -14,13 +16,13 @@ class DokumenCutiController extends Controller
         $pengajuan = PengajuanCuti::with(['user'])->findOrFail($id);
         $user = auth()->user();
 
-        $isOwner = ((int)$pengajuan->user_id === (int)$user->id);
-        $isAdmin = $user->isLevel1();
-        $isApprover = $user->isLevel2()
-            || ((int)$pengajuan->approver_tahap_1_id === (int)$user->id)
-            || ((int)$pengajuan->approver_tahap_2_id === (int)$user->id);
-
-        if (!$isOwner && !$isAdmin && !$isApprover) {
+        if (!app(SecureFileService::class)->isUserAuthorizedForSubmission($user, $pengajuan, 'cuti')) {
+            app(SecurityTelemetryService::class)->record(
+                'idor_access_blocked',
+                'high',
+                "Percobaan akses surat cuti ID {$pengajuan->id} ilegal oleh User ID {$user->id}.",
+                ['user_id' => $user->id, 'target_type' => PengajuanCuti::class, 'target_id' => $pengajuan->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+            );
             abort(403, 'Akses ditolak: Anda tidak memiliki hak untuk melihat surat cuti ini.');
         }
 
@@ -46,13 +48,13 @@ class DokumenCutiController extends Controller
         ])->findOrFail($id);
         $user = auth()->user();
 
-        $isOwner = ((int)$pengajuan->user_id === (int)$user->id);
-        $isAdmin = $user->isLevel1();
-        $isApprover = $user->isLevel2()
-            || ((int)$pengajuan->approver_tahap_1_id === (int)$user->id)
-            || ((int)$pengajuan->approver_tahap_2_id === (int)$user->id);
-
-        if (!$isOwner && !$isAdmin && !$isApprover) {
+        if (!app(SecureFileService::class)->isUserAuthorizedForSubmission($user, $pengajuan, 'cuti')) {
+            app(SecurityTelemetryService::class)->record(
+                'idor_access_blocked',
+                'high',
+                "Percobaan cetak surat cuti ID {$pengajuan->id} ilegal oleh User ID {$user->id}.",
+                ['user_id' => $user->id, 'target_type' => PengajuanCuti::class, 'target_id' => $pengajuan->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+            );
             abort(403, 'Akses ditolak: Anda tidak memiliki hak untuk mencetak surat cuti ini.');
         }
 

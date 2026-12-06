@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\HolidayController;
 use App\Http\Controllers\Admin\KaryawanController;
 use App\Http\Controllers\Admin\RecordController;
 use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\SecurityMonitoringController;
 use App\Http\Controllers\Admin\StationController;
 use App\Http\Controllers\Car\DokumenCarController;
 use App\Http\Controllers\Car\PengajuanCarController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Cuti\PersetujuanCutiController;
 use App\Http\Controllers\Mpr\DokumenMprController;
 use App\Http\Controllers\Mpr\PengajuanMprController;
 use App\Http\Controllers\Mpr\PersetujuanMprController;
+use App\Http\Controllers\SecureAttachmentController;
 use App\Http\Controllers\User\AccountController;
 use App\Http\Controllers\User\AuthController;
 use App\Http\Controllers\User\DashboardController;
@@ -40,7 +42,7 @@ Route::get('/', function (Request $request) {
 // ==========================================================
 Route::middleware(['guest', 'prevent-back-history'])->group(function () {
     Route::get('/register', [AuthController::class, 'showRegisterForm'])->name('register');
-    Route::post('/register', [AuthController::class, 'registerWeb'])->name('register.post');
+    Route::post('/register', [AuthController::class, 'registerWeb'])->middleware('throttle:15,5')->name('register.post');
 
     Route::get('/login', function () {
         return view('auth.login');
@@ -52,18 +54,18 @@ Route::middleware(['guest', 'prevent-back-history'])->group(function () {
     // ======================================================
     Route::get('/forgot-password', [ForgotPasswordController::class, 'showForgotForm'])->name('forgot');
     Route::get('/forgot', fn () => redirect()->route('forgot'));
-    Route::post('/forgot-password/identify', [ForgotPasswordController::class, 'identify'])->name('forgot.identify');
-    Route::post('/forgot-password/send-otp', [ForgotPasswordController::class, 'sendOtp'])->name('forgot.send_otp');
+    Route::post('/forgot-password/identify', [ForgotPasswordController::class, 'identify'])->middleware('throttle:15,5')->name('forgot.identify');
+    Route::post('/forgot-password/send-otp', [ForgotPasswordController::class, 'sendOtp'])->middleware('throttle:10,5')->name('forgot.send_otp');
     Route::get('/forgot-password/verify-otp', [ForgotPasswordController::class, 'showVerifyOtpForm'])->name('forgot.verify_otp_view');
-    Route::post('/forgot-password/verify-otp', [ForgotPasswordController::class, 'verifyOtp'])->name('forgot.verify_otp');
-    Route::post('/forgot-password/resend-otp', [ForgotPasswordController::class, 'resendOtp'])->name('forgot.resend_otp');
+    Route::post('/forgot-password/verify-otp', [ForgotPasswordController::class, 'verifyOtp'])->middleware('throttle:15,5')->name('forgot.verify_otp');
+    Route::post('/forgot-password/resend-otp', [ForgotPasswordController::class, 'resendOtp'])->middleware('throttle:10,5')->name('forgot.resend_otp');
     Route::get('/forgot-password/reset', [ForgotPasswordController::class, 'showResetPasswordForm'])->name('forgot.reset_password_view');
-    Route::post('/forgot-password/reset', [ForgotPasswordController::class, 'resetPassword'])->name('forgot.update');
+    Route::post('/forgot-password/reset', [ForgotPasswordController::class, 'resetPassword'])->middleware('throttle:10,5')->name('forgot.update');
 
     // [SEC-12 FIX] Route legacy forgot password (dipelihara untuk backward compatibility, tetap dalam proteksi middleware guest)
-    Route::post('/forgot/send-otp-mail', [ForgotPasswordController::class, 'sendOtp'])->name('legacy.forgot.send_otp');
-    Route::post('/forgot/verify-otp-mail', [ForgotPasswordController::class, 'verifyOtp'])->name('legacy.forgot.verify_otp');
-    Route::post('/forgot/update', [ForgotPasswordController::class, 'resetPassword'])->name('legacy.forgot.update');
+    Route::post('/forgot/send-otp-mail', [ForgotPasswordController::class, 'sendOtp'])->middleware('throttle:10,5')->name('legacy.forgot.send_otp');
+    Route::post('/forgot/verify-otp-mail', [ForgotPasswordController::class, 'verifyOtp'])->middleware('throttle:15,5')->name('legacy.forgot.verify_otp');
+    Route::post('/forgot/update', [ForgotPasswordController::class, 'resetPassword'])->middleware('throttle:10,5')->name('legacy.forgot.update');
 });
 
 // ==========================================================
@@ -129,8 +131,11 @@ Route::middleware(['auth', 'prevent-back-history'])->group(function () {
         Route::get('/profile', [AccountController::class, 'index'])->name('account.index');
         Route::put('/profile/update', [AccountController::class, 'update'])->name('account.update');
 
-        // Jadwal Kerja
+        // Jadwal Kerja & Lampiran Privat Terotorisasi
         Route::post('/user/schedule/update', [AccountController::class, 'updateSchedule'])->name('user.schedule.update');
+        Route::get('/attachments/{module}/{id}/{detailId?}', [SecureAttachmentController::class, 'show'])
+            ->where(['module' => 'cuti|car|mpr', 'id' => '[0-9]+', 'detailId' => '[0-9]+'])
+            ->name('attachments.show');
 
         // Modul Cuti
         Route::get('/cuti/riwayat', [PengajuanCutiController::class, 'riwayatView'])->name('cuti.riwayat');
@@ -212,6 +217,10 @@ Route::middleware(['auth', 'prevent-back-history'])->group(function () {
             Route::put('/admin/holidays/{id}', [HolidayController::class, 'update'])->name('admin.holidays.update');
             Route::delete('/admin/holidays/{id}', [HolidayController::class, 'destroy'])->name('admin.holidays.destroy');
             Route::post('/admin/holidays/sync', [HolidayController::class, 'sync'])->name('admin.holidays.sync');
+
+            // Monitoring Keamanan SIEM / SOAR & Audit Trail
+            Route::get('/admin/security-logs', [SecurityMonitoringController::class, 'index'])->name('admin.security.index');
+            Route::post('/admin/security-logs/{id}/resolve', [SecurityMonitoringController::class, 'resolve'])->name('admin.security.resolve');
 
             // Record Cuti
             Route::get('/admin/record/cuti', [RecordController::class, 'cuti'])->name('admin.record.cuti');

@@ -11,50 +11,14 @@
     <link rel="shortcut icon" type="image/png" href="{{ asset('images/iconfav.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/iconfav.png') }}">
 
-    {{-- Konfigurasi Tailwind CSS --}}
-    <script src="https://cdn.tailwindcss.com"></script>
+    {{-- Konfigurasi Tailwind CSS Terkompilasi --}}
+    @vite(['resources/css/app.css'])
     <script>
         // Kunci Halaman Auth Selalu Light Mode & pastikan default adalah 'light' jika belum diset
         document.documentElement.classList.remove('dark');
         if (!localStorage.getItem('theme')) {
             localStorage.setItem('theme', 'light');
         }
-    </script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Plus Jakarta Sans"', '"Instrument Sans"', 'sans-serif'],
-                    },
-                    colors: {
-                        brand: {
-                            50: '#f0f9ff',
-                            100: '#e0f2fe',
-                            200: '#bae6fd',
-                            300: '#7dd3fc',
-                            400: '#38bdf8',
-                            500: '#0ea5e9',
-                            600: '#0284c7',
-                            700: '#0369a1',
-                            800: '#075985',
-                            900: '#0c4a6e',
-                            950: '#082f49',
-                        }
-                    },
-                    animation: {
-                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-                        'float': 'float 5s ease-in-out infinite',
-                    },
-                    keyframes: {
-                        float: {
-                            '0%, 100%': { transform: 'translateY(0px)' },
-                            '50%': { transform: 'translateY(-6px)' },
-                        }
-                    }
-                }
-            }
-        };
     </script>
 
     {{-- FontAwesome dan Google Fonts --}}

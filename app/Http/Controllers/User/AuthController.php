@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User\Role;
 use App\Models\User\Station;
 use App\Models\User\User;
+use App\Services\SecurityTelemetryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
@@ -182,32 +184,87 @@ class AuthController extends Controller
             'password' => 'required',
         ]);
 
-        // Proteksi batas percobaan login (maksimal 5x per menit)
-        $throttleKey = 'login-attempt:'.strtolower($request->input('email')).'|'.$request->ip();
+        $telemetry = app(SecurityTelemetryService::class);
+        $emailNormalized = strtolower(trim((string) $request->input('email')));
+
+        // Proteksi anti password-spraying per IP (maksimal 10 percobaan gagal per 5 menit) dan per email|IP (maksimal 5x per menit)
+        $ipSprayKey = 'login-ip-spray:' . $request->ip();
+        $throttleKey = 'login-attempt:' . $emailNormalized . '|' . $request->ip();
+
+        if (RateLimiter::tooManyAttempts($ipSprayKey, 10)) {
+            $seconds = RateLimiter::availableIn($ipSprayKey);
+            $telemetry->record(
+                'password_spray_detected',
+                'high',
+                "Terdeteksi indikasi password spraying atau brute force masif dari IP {$request->ip()}.",
+                [
+                    'request' => $request,
+                    'status_code' => 429,
+                    'soar_action' => 'ip_rate_limited',
+                    'context' => ['email' => $emailNormalized, 'retry_after' => $seconds],
+                ]
+            );
+
+            return back()->withErrors([
+                'email' => "Terlalu banyak percobaan login yang gagal dari jaringan Anda. Silakan coba lagi dalam {$seconds} detik.",
+            ])->withInput($request->only('email'));
+        }
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
-            Log::warning("Terlalu banyak percobaan login gagal dari IP: {$request->ip()}, Email: {$request->email}");
+            $telemetry->record(
+                'login_throttled',
+                'medium',
+                "Batas percobaan login gagal terlampaui dari IP {$request->ip()}.",
+                [
+                    'request' => $request,
+                    'status_code' => 429,
+                    'soar_action' => 'account_rate_limited',
+                    'context' => ['email' => $emailNormalized, 'retry_after' => $seconds],
+                ]
+            );
 
             return back()->withErrors([
                 'email' => "Terlalu banyak percobaan login yang gagal. Silakan coba lagi dalam {$seconds} detik.",
             ])->withInput($request->only('email'));
         }
 
-        // Opsi Remember Me aktif default
-        $remember = $request->boolean('remember', true);
+        // Remember Me nonaktif secara default demi keamanan sesi
+        $remember = $request->boolean('remember', false);
 
         if (Auth::attempt($credentials, $remember)) {
             RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
 
-            Log::info("User ID ".Auth::id()." berhasil login dari IP: {$request->ip()}");
+            $telemetry->record(
+                'login_success',
+                'info',
+                "User ID " . Auth::id() . " berhasil login via Web.",
+                [
+                    'request' => $request,
+                    'user_id' => Auth::id(),
+                    'status_code' => 200,
+                    'context' => ['email' => $emailNormalized, 'remember' => $remember],
+                ]
+            );
 
             return redirect()->intended('/dashboard');
         }
 
         RateLimiter::hit($throttleKey, 60);
-        Log::warning("Gagal login untuk email: {$request->email} dari IP: {$request->ip()}");
+        RateLimiter::hit($ipSprayKey, 300);
+
+        $telemetry->record(
+            'login_failed',
+            'medium',
+            "Gagal login web untuk akun {$telemetry->maskEmail($emailNormalized)} dari IP {$request->ip()}.",
+            [
+                'request' => $request,
+                'user_id' => null,
+                'status_code' => 401,
+                'context' => ['email' => $emailNormalized],
+            ]
+        );
 
         return back()->withErrors([
             'email' => 'Kombinasi Email atau Password salah!',
@@ -331,10 +388,17 @@ class AuthController extends Controller
 
         $user = User::where('email', $request->email)->first();
         if ($user) {
-            $user->update([
+            $user->forceFill([
                 'password' => Hash::make($request->password),
+                'remember_token' => Str::random(60),
+            ])->save();
+            $telemetry = app(SecurityTelemetryService::class);
+            $telemetry->revokeAllUserTokens($user, 'legacy_password_reset_web', $user->id);
+            $telemetry->record('password_reset', 'medium', "Kata sandi berhasil di-reset untuk User ID {$user->id}.", [
+                'request' => $request,
+                'user_id' => $user->id,
+                'context' => ['email' => $request->email],
             ]);
-            Log::info("Kata sandi berhasil di-reset untuk email: {$request->email} dari IP: {$request->ip()}");
         }
 
         session()->forget(['reset_email', 'reset_otp_hash', 'reset_otp_expires', 'otp_verified_for', 'otp_verified_expires']);

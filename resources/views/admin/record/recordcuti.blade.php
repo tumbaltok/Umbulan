@@ -451,7 +451,7 @@
                                     {{ $cuti->alasan_cuti ?: '-' }}
                                 </p>
                                 @if($hasDokumen)
-                                    <button type="button" onclick="previewBukti('{{ asset('storage/' . $cuti->dokumen_pendukung) }}', 'Bukti Lampiran #CUTI-{{ sprintf('%04d', $cuti->id) }}')"
+                                    <button type="button" onclick="previewBukti('{{ route('attachments.show', ['module' => 'cuti', 'id' => $cuti->id]) }}', 'Bukti Lampiran #CUTI-{{ sprintf('%04d', $cuti->id) }}')"
                                             class="inline-flex items-center gap-1 text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline mt-1 cursor-pointer">
                                         <i class="fa-solid fa-paperclip text-[10px]"></i>
                                         Lihat Berkas Lampiran
@@ -477,7 +477,7 @@
                                         'total_hari' => ($cuti->total_hari ?? 1) . ' Hari Kerja',
                                         'is_potong' => $isPotong ? 'Ya (Memotong Kuota Saldo Tahunan)' : 'Tidak (Cuti Khusus Non-Tahunan)',
                                         'alasan' => $cuti->alasan_cuti ?: '-',
-                                        'dokumen_url' => $hasDokumen ? asset('storage/' . $cuti->dokumen_pendukung) : null,
+                                        'dokumen_url' => $hasDokumen ? route('attachments.show', ['module' => 'cuti', 'id' => $cuti->id]) : null,
                                         'spv_status' => $statusTahap1,
                                         'spv_name' => $cuti->approverTahap1->name ?? '-',
                                         'mgr_status' => $statusTahap2,

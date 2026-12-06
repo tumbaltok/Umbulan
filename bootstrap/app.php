@@ -3,6 +3,7 @@
 use App\Http\Middleware\CekAtasan;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\PreventBackHistory;
+use App\Http\Middleware\SecurityHeadersMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,6 +17,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $trustedProxies = array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1,::1'))
+        )));
+        $middleware->trustProxies(at: $trustedProxies);
+
+        $middleware->append(SecurityHeadersMiddleware::class);
+
         $middleware->web(prepend: [
             \App\Http\Middleware\EnforcePortalSubdomain::class,
         ]);

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User\User;
+use App\Services\SecurityTelemetryService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,6 +24,12 @@ class CekAtasan
 
         // Jika tidak punya role di pivot maupun kolom role_id, tolak akses
         if ($roles->isEmpty() && ! $user->role) {
+            app(SecurityTelemetryService::class)->record(
+                'unauthorized_admin_access',
+                'medium',
+                "User ID {$user->id} ditolak mengakses area admin karena tidak memiliki role valid.",
+                ['request' => $request, 'user_id' => $user->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+            );
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json(['message' => 'Akun Anda tidak memiliki role yang valid!'], 403);
             }
@@ -39,6 +46,12 @@ class CekAtasan
 
         // Level > 2 (Level 3, dst) Ditolak dari Area Administrator
         if ($level > 2) {
+            app(SecurityTelemetryService::class)->record(
+                'unauthorized_admin_access',
+                'high',
+                "Percobaan akses tidak sah ke area administrator oleh User ID {$user->id} (Level {$level}).",
+                ['request' => $request, 'user_id' => $user->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+            );
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json(['message' => 'Anda tidak memiliki hak akses ke area administrator!'], 403);
             }
@@ -50,6 +63,12 @@ class CekAtasan
             $isApprovalRoute = $request->routeIs('admin.persetujuan.*') || $request->routeIs('api.approvals.*');
 
             if (! $isApprovalRoute) {
+                app(SecurityTelemetryService::class)->record(
+                    'unauthorized_write_attempt',
+                    'medium',
+                    "User Level 2 (ID {$user->id}) mencoba aksi tulis non-approval ({$request->method()}).",
+                    ['request' => $request, 'user_id' => $user->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
+                );
                 if ($request->expectsJson() || $request->is('api/*')) {
                     return response()->json(['message' => 'Akun Anda hanya memiliki akses Monitoring (Read-Only)!'], 403);
                 }

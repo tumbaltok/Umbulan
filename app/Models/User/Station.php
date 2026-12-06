@@ -2,12 +2,15 @@
 
 namespace App\Models\User;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Station extends Model
 {
+    use Auditable;
+
     protected $table = 'stations';
 
     protected $fillable = [

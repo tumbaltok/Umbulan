@@ -17,6 +17,39 @@ class RecordController extends Controller
 {
     use CutiHelperTrait;
 
+    /**
+     * Menetralkan potensi CSV Formula Injection (=, +, -, @, tab, CR) sebelum ekspor fputcsv.
+     */
+    private function sanitizeCsvRow(array $row): array
+    {
+        return array_map(function ($value) {
+            if (is_int($value) || is_float($value) || is_null($value)) {
+                return $value;
+            }
+
+            $str = (string) $value;
+            if ($str === '' || $str === '-' || is_numeric($str)) {
+                return $str;
+            }
+
+            if (preg_match('/^[\t\r\n ]*[=+\-@]/', $str) || str_starts_with($str, "\t") || str_starts_with($str, "\r")) {
+                return "'" . $str;
+            }
+
+            return $str;
+        }, $row);
+    }
+
+    /**
+     * Memvalidasi pemisah kolom CSV yang aman.
+     */
+    private function resolveCsvDelimiter(Request $request): string
+    {
+        $delimiter = (string) $request->input('delimiter', ';');
+
+        return in_array($delimiter, [';', ','], true) ? $delimiter : ';';
+    }
+
     // =========================================================================
     //                        REKAPITULASI RECORD CUTI
     // =========================================================================
@@ -230,7 +263,7 @@ class RecordController extends Controller
             'Expires' => '0',
         ];
 
-        $delimiter = $request->input('delimiter', ';');
+        $delimiter = $this->resolveCsvDelimiter($request);
 
         $columns = [
             'No. Pengajuan',
@@ -269,7 +302,7 @@ class RecordController extends Controller
                     default => 'Menunggu Persetujuan',
                 };
 
-                fputcsv($file, [
+                fputcsv($file, $this->sanitizeCsvRow([
                     '#CUTI-' . sprintf('%04d', $cuti->id),
                     $cuti->created_at ? $cuti->created_at->format('Y-m-d H:i') : '-',
                     $cuti->user->name ?? '-',
@@ -287,7 +320,7 @@ class RecordController extends Controller
                     $statusAkhirLabel,
                     $cuti->alasan_cuti ?: '-',
                     $cuti->catatan_penolakan ?: '-',
-                ], $delimiter);
+                ]), $delimiter);
             }
             fclose($file);
         };
@@ -497,7 +530,7 @@ class RecordController extends Controller
             'Expires' => '0',
         ];
 
-        $delimiter = $request->input('delimiter', ';');
+        $delimiter = $this->resolveCsvDelimiter($request);
 
         $columns = [
             'Nomor CAR',
@@ -536,7 +569,7 @@ class RecordController extends Controller
                     default => 'Menunggu Persetujuan',
                 };
 
-                fputcsv($file, [
+                fputcsv($file, $this->sanitizeCsvRow([
                     $car->nomor_car ?: ('CAR-' . sprintf('%04d', $car->id)),
                     $car->created_at ? $car->created_at->format('Y-m-d') : '-',
                     $car->user->name ?? '-',
@@ -552,7 +585,7 @@ class RecordController extends Controller
                     $mgrStatus,
                     $statusAkhirLabel,
                     $car->catatan_penolakan ?: '-',
-                ], $delimiter);
+                ]), $delimiter);
             }
             fclose($file);
         };
@@ -776,7 +809,7 @@ class RecordController extends Controller
             'Expires' => '0',
         ];
 
-        $delimiter = $request->input('delimiter', ';');
+        $delimiter = $this->resolveCsvDelimiter($request);
 
         $columns = [
             'Nomor MPR',
@@ -817,7 +850,7 @@ class RecordController extends Controller
                     default => 'Menunggu Persetujuan',
                 };
 
-                fputcsv($file, [
+                fputcsv($file, $this->sanitizeCsvRow([
                     $mpr->nomor_mpr ?: ('MPR-' . sprintf('%04d', $mpr->id)),
                     $mpr->tanggal_pengajuan ? Carbon::parse($mpr->tanggal_pengajuan)->format('Y-m-d') : '-',
                     $mpr->user->name ?? '-',
@@ -835,7 +868,7 @@ class RecordController extends Controller
                     $statusAkhirLabel,
                     $mpr->keperluan_urgensi ?: '-',
                     $mpr->catatan_penolakan ?: '-',
-                ], $delimiter);
+                ]), $delimiter);
             }
             fclose($file);
         };
