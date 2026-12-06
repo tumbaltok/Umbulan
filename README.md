@@ -28,26 +28,8 @@
     <a href="#10-panduan-deployment-server-produksi">Deploy Produksi</a>
   </p>
 
-  <br>
-
-  <table>
-    <tr>
-      <td align="center" width="33%">
-        <img src="public/images/spam_umbulan_facility.jpg" alt="Jaringan Transmisi & Surge Tank SPAM Umbulan" height="190"><br>
-        <sub><strong>Transmisi Air Bersih 97 Km</strong><br>Pipa Utama &amp; Surge Tank (Dok. PT PII)</sub>
-      </td>
-      <td align="center" width="33%">
-        <img src="public/images/booster.jpeg" alt="Stasiun Pompa Booster PT META Adhya Tirta Umbulan" height="190"><br>
-        <sub><strong>2 Stasiun Utama / Booster</strong><br>Rumah Pompa Operasional 24/7</sub>
-      </td>
-      <td align="center" width="33%">
-        <img src="public/images/pdam.webp" alt="Reservoir dan Rumah Meter Offtake SPAM Umbulan" height="190"><br>
-        <sub><strong>18 Rumah Meter Offtake</strong><br>Pasuruan &ndash; Sidoarjo &ndash; Surabaya &ndash; Gresik</sub>
-      </td>
-    </tr>
-  </table>
   <p>
-    <sub><em>Dokumentasi asli fasilitas operasional <strong>PT META Adhya Tirta Umbulan</strong> (KPBU SPAM Regional Umbulan &ndash; 4.000 L/detik)</em></sub>
+    <sub><em>Portal internal ERP karyawan (<code>karyawan.umbulan.site</code>) &mdash; halaman portofolio publik dikelola terpisah di <a href="https://github.com/tumbaltok/Portfolio-META">Portfolio-META</a>.</em></sub>
   </p>
 </div>
 
@@ -94,7 +76,7 @@
     </td>
     <td width="50%" valign="top">
       <strong>📱 Portal Subdomain, REST API &amp; FCM</strong><br>
-      Pemisahan landing publik dan portal karyawan (<code>karyawan.*</code>), autentikasi Email OTP + Sanctum Bearer Token, aplikasi mobile Android/iOS, serta notifikasi *real-time* via Firebase Cloud Messaging (FCM).
+      Berjalan khusus pada subdomain portal karyawan (<code>karyawan.umbulan.site</code>), terpisah dari repositori landing publik, dilengkapi autentikasi Email OTP + Sanctum Bearer Token, aplikasi mobile Android/iOS, serta notifikasi *real-time* via Firebase Cloud Messaging (FCM).
     </td>
   </tr>
 </table>
@@ -147,13 +129,12 @@ flowchart LR
 ```mermaid
 flowchart TD
     subgraph Client ["Client & Presentation Layer"]
-        WebLanding["Web Landing Publik\numbulan.site"]
         WebPortal["Portal Karyawan & Admin\nkaryawan.umbulan.site\nBlade + Tailwind v4"]
         MobileApp["Aplikasi Mobile Flutter\nAndroid & iOS (mobile/)\nSanctum + Signature + FCM"]
     end
 
     subgraph App ["Application & REST API Layer (Laravel 13 / PHP 8.3)"]
-        WebRoutes["Web Routes & Subdomain Guard"]
+        WebRoutes["Web Routes & Portal Host Guard"]
         SanctumAPI["Sanctum Bearer REST API (/api/*)"]
         QueueScheduler["Database Queue Worker & Cron Scheduler"]
     end
@@ -164,7 +145,6 @@ flowchart TD
         SMTP["SMTP Mailer\nVerifikasi & OTP Reset Sandi"]
     end
 
-    WebLanding --> WebRoutes
     WebPortal --> WebRoutes
     MobileApp --> SanctumAPI
     WebRoutes --> MySQL
@@ -176,9 +156,9 @@ flowchart TD
     SanctumAPI --> SMTP
 ```
 
-### B. Pemisahan Subdomain ([routes/web.php](routes/web.php))
-* **`APP_MAIN_DOMAIN=umbulan.site`:** Menyajikan halaman informasi publik korporat (`welcome.blade.php`) di rute `/`.
-* **`APP_PORTAL_DOMAIN=karyawan.umbulan.site` (`PORTAL_SUBDOMAIN_MODE=auto`):** Permintaan ke host `karyawan.*` pada rute `/` otomatis mengarahkan pengguna ke `/login` atau `/dashboard`.
+### B. Arsitektur Subdomain Portal ([routes/web.php](routes/web.php) & [EnforcePortalSubdomain.php](app/Http/Middleware/EnforcePortalSubdomain.php))
+* **Portal Karyawan Khusus (`APP_PORTAL_DOMAIN=karyawan.umbulan.site`):** Repositori ini berfokus sepenuhnya pada sistem internal ERP (`karyawan.umbulan.site`). Rute `/` langsung mengarahkan ke `/login` atau `/dashboard`. Halaman profil/portofolio perusahaan publik dipisahkan ke repositori tersendiri ([Portfolio-META](https://github.com/tumbaltok/Portfolio-META)) yang di-host di Vercel (`umbulan.site`).
+* **Guard Host Subdomain (`PORTAL_SUBDOMAIN_MODE=auto`):** Middleware `EnforcePortalSubdomain` otomatis mengalihkan permintaan web yang masih masuk melalui domain non-portal (`umbulan.site` / `www.umbulan.site`, atau host lain saat mode `strict`) langsung ke `karyawan.umbulan.site`, tanpa memengaruhi `localhost` lokal maupun endpoint `/api/*`.
 
 ### C. Stack Teknologi & Pustaka Inti
 
@@ -356,7 +336,7 @@ flowchart LR
 ```
 
 **Panduan Deploy 3 Langkah di aaPanel:**
-1. Buat Website baru (**PHP 8.3**) dengan mengarahkan `domain-anda.com` dan `karyawan.domain-anda.com` ke direktori proyek yang sama, serta siapkan database MySQL.
+1. Buat Website baru (**PHP 8.3**) dengan mengarahkan `karyawan.domain-anda.com` ke direktori proyek Laravel, serta siapkan database MySQL.
 2. Kloning repositori ke root website dan jalankan:
    ```bash
    bash deploy.sh
@@ -398,10 +378,10 @@ flowchart LR
    APP_NAME="META Adhya Tirta Umbulan"
    APP_ENV=production
    APP_DEBUG=false
-   APP_URL=https://domain-anda.com
-   APP_MAIN_DOMAIN=domain-anda.com
+   APP_URL=https://karyawan.domain-anda.com
    APP_PORTAL_DOMAIN=karyawan.domain-anda.com
    PORTAL_SUBDOMAIN_MODE=auto
+   CORS_ALLOWED_ORIGINS=https://karyawan.domain-anda.com
 
    DB_CONNECTION=mysql
    DB_HOST=127.0.0.1
@@ -453,19 +433,19 @@ flowchart LR
    ```cron
    * * * * * cd /var/www/umbulan && php artisan schedule:run >> /dev/null 2>&1
    ```
-7. **Konfigurasi Nginx Multi-Domain (`/etc/nginx/sites-available/umbulan.conf`):**
+7. **Konfigurasi Nginx Portal Subdomain (`/etc/nginx/sites-available/umbulan.conf`):**
    ```nginx
    server {
        listen 80;
        listen [::]:80;
-       server_name domain-anda.com karyawan.domain-anda.com;
+       server_name karyawan.domain-anda.com;
        return 301 https://$host$request_uri;
    }
 
    server {
        listen 443 ssl http2;
        listen [::]:443 ssl http2;
-       server_name domain-anda.com karyawan.domain-anda.com;
+       server_name karyawan.domain-anda.com;
 
        root /var/www/umbulan/public;
        index index.php index.html;
@@ -507,7 +487,7 @@ flowchart LR
    sudo ln -s /etc/nginx/sites-available/umbulan.conf /etc/nginx/sites-enabled/
    sudo rm -f /etc/nginx/sites-enabled/default
    sudo nginx -t && sudo systemctl reload nginx
-   sudo certbot --nginx -d domain-anda.com -d karyawan.domain-anda.com
+   sudo certbot --nginx -d karyawan.domain-anda.com
    php artisan optimize:clear && php artisan optimize && php artisan view:cache
    ```
 
@@ -694,7 +674,7 @@ echo "=================================================================="
 
 ### 10.14. Checklist Pengujian Pasca-Deploy (Go-Live Verification)
 
-- [ ] **Subdomain Routing & SSL:** `https://domain-anda.com` menampilkan landing page publik dan `https://karyawan.domain-anda.com` mengarah ke portal karyawan dengan SSL valid.
+- [ ] **Subdomain Routing & SSL:** `https://karyawan.domain-anda.com` mengarah ke portal karyawan (`/login` atau `/dashboard`) dengan SSL valid, sementara domain utama (`https://domain-anda.com`) terpisah di Vercel ([Portfolio-META](https://github.com/tumbaltok/Portfolio-META)).
 - [ ] **Email OTP & 3-Syarat Kelayakan:** Registrasi dan OTP email terkirim normal; pengguna baru berhasil mengisi verifikasi email, tanda tangan digital, dan jadwal kerja.
 - [ ] **Pengajuan Cuti, CAR & MPR:** Kalender jadwal kerja termuat normal beserta hari libur SKB 3 Menteri; pengajuan, approval berjenjang, dan cetak PDF A4 berjalan lancar.
 - [ ] **Mobile Flutter & FCM:** API `/api/login`, `/api/dashboard`, `/api/cuti`, `/api/car`, `/api/mpr`, dan notifikasi push FCM diterima di perangkat Android/iOS melalui queue worker.

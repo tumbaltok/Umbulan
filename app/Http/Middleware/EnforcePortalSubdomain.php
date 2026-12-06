@@ -9,8 +9,8 @@ use Symfony\Component\HttpFoundation\Response;
 class EnforcePortalSubdomain
 {
     /**
-     * Memisahkan halaman publik (umbulan.site) dengan portal internal karyawan (karyawan.umbulan.site).
-     * Tetap aman dijalankan di localhost, IP LAN, atau environment testing.
+     * Memastikan seluruh akses web ERP dilayani melalui subdomain portal (karyawan.umbulan.site).
+     * Mengalihkan host non-portal ke subdomain portal, sambil tetap aman di localhost dan rute API.
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -19,67 +19,54 @@ class EnforcePortalSubdomain
             return $next($request);
         }
 
-        $mainDomain = strtolower(trim((string) config('app.main_domain', 'umbulan.site')));
-        $portalDomain = strtolower(trim((string) config('app.portal_domain', 'karyawan.' . $mainDomain)));
-        $host = strtolower($request->getHost());
-
         // Abaikan rute API dan health-check agar tetap bisa diakses lintas host
         if ($request->is('api/*') || $request->is('up')) {
             return $next($request);
         }
 
-        $isPortalHost = ($host === $portalDomain) || str_starts_with($host, 'karyawan.');
-        $isMainDomain = ($host === $mainDomain) || ($host === 'www.' . $mainDomain);
+        $portalDomain = strtolower(trim((string) config('app.portal_domain', 'karyawan.umbulan.site')));
+        if ($portalDomain === '') {
+            return $next($request);
+        }
 
+        $host = strtolower($request->getHost());
+        $isPortalHost = ($host === $portalDomain) || str_starts_with($host, 'karyawan.');
         if ($isPortalHost) {
             return $next($request);
         }
 
-        if ($isMainDomain || ($mode === 'strict' && !in_array($host, ['localhost', '127.0.0.1'], true))) {
-            if ($this->isPortalPath($request)) {
-                $targetHost = $isMainDomain
-                    ? $portalDomain
-                    : (str_starts_with($host, 'www.')
-                        ? 'karyawan.' . substr($host, 4)
-                        : 'karyawan.' . $host);
+        $apexDomain = $this->extractApexDomain($portalDomain);
+        $isApexHost = $apexDomain !== null
+            && ($host === $apexDomain || $host === 'www.' . $apexDomain);
 
-                $scheme = $request->getScheme();
-                $port = $request->getPort();
-                $portSuffix = (($scheme === 'http' && $port !== 80) || ($scheme === 'https' && $port !== 443))
-                    ? ':' . $port
-                    : '';
+        $isLocalDevHost = in_array($host, ['localhost', '127.0.0.1', '::1'], true);
 
-                $targetUrl = "{$scheme}://{$targetHost}{$portSuffix}" . $request->getRequestUri();
+        if ($isApexHost || ($mode === 'strict' && !$isLocalDevHost)) {
+            $scheme = $request->getScheme();
+            $port = $request->getPort();
+            $portSuffix = (($scheme === 'http' && $port !== 80) || ($scheme === 'https' && $port !== 443))
+                ? ':' . $port
+                : '';
 
-                return redirect()->away($targetUrl, $request->isMethod('GET') ? 302 : 307);
-            }
+            $targetUrl = "{$scheme}://{$portalDomain}{$portSuffix}" . $request->getRequestUri();
+
+            return redirect()->away(
+                $targetUrl,
+                ($request->isMethod('GET') || $request->isMethod('HEAD')) ? 302 : 307
+            );
         }
 
         return $next($request);
     }
 
-    private function isPortalPath(Request $request): bool
+    private function extractApexDomain(string $portalDomain): ?string
     {
-        return $request->is(
-            'login',
-            'register',
-            'forgot',
-            'forgot/*',
-            'forgot-password',
-            'forgot-password/*',
-            'auth/*',
-            'email/*',
-            'logout',
-            'dashboard',
-            'dashboard/*',
-            'profile',
-            'profile/*',
-            'attendance/*',
-            'user/*',
-            'cuti/*',
-            'car/*',
-            'mpr/*',
-            'admin/*'
-        );
+        if (substr_count($portalDomain, '.') < 2) {
+            return null;
+        }
+
+        $dotPos = strpos($portalDomain, '.');
+
+        return $dotPos !== false ? substr($portalDomain, $dotPos + 1) : null;
     }
 }

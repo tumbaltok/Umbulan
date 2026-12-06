@@ -11,12 +11,11 @@ class SubdomainRoutingTest extends TestCase
 {
     use DatabaseMigrations;
 
-    public function test_main_domain_serves_landing_and_redirects_portal_paths_to_karyawan_subdomain(): void
+    public function test_non_portal_umbulan_hosts_redirect_all_web_paths_including_root_to_karyawan_subdomain(): void
     {
         $this->get('https://umbulan.site/')
-            ->assertStatus(200)
-            ->assertDontSee('/login')
-            ->assertDontSee('Portal Karyawan');
+            ->assertStatus(302)
+            ->assertRedirect('https://karyawan.umbulan.site/');
 
         $this->get('https://umbulan.site/login')
             ->assertStatus(302)
@@ -29,6 +28,24 @@ class SubdomainRoutingTest extends TestCase
         $this->get('https://www.umbulan.site/dashboard')
             ->assertStatus(302)
             ->assertRedirect('https://karyawan.umbulan.site/dashboard');
+    }
+
+    public function test_strict_mode_redirects_unknown_non_portal_hosts_to_configured_portal_domain(): void
+    {
+        config(['app.portal_subdomain_mode' => 'strict']);
+
+        $this->get('https://example.com/')
+            ->assertStatus(302)
+            ->assertRedirect('https://karyawan.umbulan.site/');
+
+        $this->get('https://example.com/cuti/riwayat')
+            ->assertStatus(302)
+            ->assertRedirect('https://karyawan.umbulan.site/cuti/riwayat');
+    }
+
+    public function test_landing_welcome_view_is_removed_from_portal_project(): void
+    {
+        $this->assertFalse(view()->exists('welcome'));
     }
 
     public function test_karyawan_subdomain_serves_auth_and_redirects_root_appropriately(): void
