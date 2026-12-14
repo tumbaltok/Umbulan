@@ -150,4 +150,103 @@ class PwaConfigurationTest extends TestCase
         $this->assertSame('database', $res['channel'] ?? null);
         $this->assertEquals(1, $user->notifications()->count());
     }
+
+    public function test_verification_email_embeds_local_logo_as_inline_cid(): void
+    {
+        config(['mail.default' => 'array']);
+
+        $user = $this->createEmailTestUser('cid');
+        $user->notify(new \Illuminate\Auth\Notifications\VerifyEmail());
+
+        $transport = \Illuminate\Support\Facades\Mail::mailer('array')->getSymfonyTransport();
+        $sent = $transport->messages()->first();
+        $this->assertNotNull($sent);
+
+        $raw = str_replace("=\r\n", '', $sent->toString());
+        $this->assertStringContainsString('Subject: Verifikasi Alamat Email - PT META Adhya Tirta Umbulan', $raw);
+        $this->assertStringContainsString('Halo, User Email cid!', $raw);
+        $this->assertStringContainsString('Verifikasi Alamat Email', $raw);
+        $this->assertStringContainsString('multipart/related', $raw);
+        $this->assertStringContainsString('Content-Disposition: inline', $raw);
+        $this->assertStringContainsString('Content-ID:', $raw);
+        $this->assertStringNotContainsString('/images/iconfav.png"', $raw);
+        $this->assertFalse(is_dir(resource_path('views/vendor/mail')));
+        $this->assertFalse(is_dir(resource_path('views/vendor/notifications')));
+    }
+
+    public function test_verification_email_uses_https_url_without_cid_in_production(): void
+    {
+        config(['mail.default' => 'array']);
+        $originalEnv = $this->app['env'];
+
+        try {
+            $this->app['env'] = 'production';
+            url()->forceRootUrl('https://karyawan.meta.site');
+            url()->forceScheme('https');
+
+            $user = $this->createEmailTestUser('prod');
+            $user->notify(new \Illuminate\Auth\Notifications\VerifyEmail());
+
+            $transport = \Illuminate\Support\Facades\Mail::mailer('array')->getSymfonyTransport();
+            $sent = $transport->messages()->first();
+            $this->assertNotNull($sent);
+
+            $raw = str_replace("=\r\n", '', $sent->toString());
+            $this->assertStringNotContainsString('multipart/related', $raw);
+            $this->assertStringNotContainsString('Content-Disposition: inline', $raw);
+            $this->assertStringContainsString('https://karyawan.meta.site/images/iconfav.png', $raw);
+        } finally {
+            url()->forceRootUrl(null);
+            url()->forceScheme(null);
+            $this->app['env'] = $originalEnv;
+        }
+    }
+
+    public function test_verification_email_still_embeds_cid_in_production_for_local_or_http_url(): void
+    {
+        config(['mail.default' => 'array']);
+        $originalEnv = $this->app['env'];
+
+        try {
+            $this->app['env'] = 'production';
+            url()->forceRootUrl('http://umbulan.test');
+            url()->forceScheme('http');
+
+            $user = $this->createEmailTestUser('prod-http');
+            $user->notify(new \Illuminate\Auth\Notifications\VerifyEmail());
+
+            $transport = \Illuminate\Support\Facades\Mail::mailer('array')->getSymfonyTransport();
+            $sent = $transport->messages()->first();
+            $this->assertNotNull($sent);
+
+            $raw = str_replace("=\r\n", '', $sent->toString());
+            $this->assertStringContainsString('multipart/related', $raw);
+            $this->assertStringContainsString('Content-Disposition: inline', $raw);
+            $this->assertStringContainsString('Content-ID:', $raw);
+        } finally {
+            url()->forceRootUrl(null);
+            url()->forceScheme(null);
+            $this->app['env'] = $originalEnv;
+        }
+    }
+
+    private function createEmailTestUser(string $suffix): User
+    {
+        $station = Station::firstOrCreate(
+            ['kode_stasiun' => 'EML-01'],
+            ['name' => 'Stasiun Email', 'type' => 'stasiun']
+        );
+        $role = Role::firstOrCreate(['role_name' => 'OPERATIONAL']);
+
+        return User::create([
+            'nip' => 'EML-' . strtoupper($suffix),
+            'name' => 'User Email ' . $suffix,
+            'email' => "email.{$suffix}@umbulan.site",
+            'password' => Hash::make('Password123!'),
+            'role_id' => $role->id,
+            'level' => 3,
+            'station_id' => $station->id,
+            'schedule_type' => 'normal',
+        ]);
+    }
 }
