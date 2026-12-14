@@ -59,7 +59,7 @@ class SecurityHardeningTest extends TestCase
         $this->adminUser = User::create([
             'nip' => 'ADM-001',
             'name' => 'Administrator Sistem',
-            'email' => 'admin.sec@umbulan.site',
+            'email' => 'admin.sec@example.com',
             'email_verified_at' => now(),
             'password' => Hash::make('Password123!'),
             'role_id' => $this->adminRole->id,
@@ -77,7 +77,7 @@ class SecurityHardeningTest extends TestCase
         $this->staffUser = User::create([
             'nip' => 'STF-001',
             'name' => 'Karyawan Biasa',
-            'email' => 'staff.sec@umbulan.site',
+            'email' => 'staff.sec@example.com',
             'email_verified_at' => now(),
             'password' => Hash::make('Password123!'),
             'role_id' => $this->staffRole->id,
@@ -95,7 +95,7 @@ class SecurityHardeningTest extends TestCase
         $this->otherStaffUser = User::create([
             'nip' => 'STF-002',
             'name' => 'Karyawan Lain',
-            'email' => 'other.sec@umbulan.site',
+            'email' => 'other.sec@example.com',
             'email_verified_at' => now(),
             'password' => Hash::make('Password123!'),
             'role_id' => $this->staffRole->id,
@@ -206,7 +206,7 @@ class SecurityHardeningTest extends TestCase
         $evilStaff = User::create([
             'nip' => '=CMD|\'/C calc\'!A0',
             'name' => '+SUM(1+1)',
-            'email' => 'evil.csv@umbulan.site',
+            'email' => 'evil.csv@example.com',
             'email_verified_at' => now(),
             'password' => Hash::make('Password123!'),
             'role_id' => $this->staffRole->id,
@@ -287,13 +287,13 @@ class SecurityHardeningTest extends TestCase
     {
         for ($i = 1; $i <= 10; $i++) {
             $this->post(route('login.post'), [
-                'email' => "spray{$i}@umbulan.site",
+                'email' => "spray{$i}@example.com",
                 'password' => 'WrongPass123!',
             ]);
         }
 
         $sprayedResponse = $this->post(route('login.post'), [
-            'email' => 'victim@umbulan.site',
+            'email' => 'victim@example.com',
             'password' => 'WrongPass123!',
         ]);
 
@@ -380,5 +380,74 @@ class SecurityHardeningTest extends TestCase
         $resRole->assertStatus(200);
         $resRole->assertSee("securityLevel: 'strict'", false);
         $resRole->assertDontSee("securityLevel: 'loose'", false);
+    }
+
+    public function test_self_registration_blocks_privileged_roles_and_prevents_role_id_one_escalation(): void
+    {
+        $advisorRole = Role::firstOrCreate(
+            ['role_name' => 'EXCECUTIVE ADVISOR'],
+            ['parent_role_id' => null]
+        );
+
+        $registerPage = $this->get(route('register'));
+        $registerPage->assertStatus(200);
+        $registerPage->assertDontSee($this->adminRole->role_name);
+        $registerPage->assertDontSee($advisorRole->role_name);
+
+        foreach ([$this->adminRole, $advisorRole] as $blockedRole) {
+            $email = 'attacker.' . $blockedRole->id . '@example.com';
+            $response = $this->post(route('register.post'), [
+                'name' => 'Attacker User',
+                'email' => $email,
+                'gender_id' => $this->gender->id,
+                'station_id' => $this->station->id,
+                'roles' => [$blockedRole->id],
+                'schedule_type' => 'normal',
+                'password' => 'Password123!',
+                'password_confirmation' => 'Password123!',
+            ]);
+
+            $response->assertSessionHasErrors('roles');
+            $this->assertNull(User::where('email', $email)->first());
+        }
+
+        // Meskipun akun level 3 terlanjur memegang role ID 1, tidak boleh bisa menaikkan level atau auto-approve
+        $roleOneStaff = User::create([
+            'nip' => 'STF-R1',
+            'name' => 'Staff With Role One',
+            'email' => 'roleone.staff@example.com',
+            'email_verified_at' => now(),
+            'password' => Hash::make('Password123!'),
+            'role_id' => $this->adminRole->id,
+            'level' => 3,
+            'station_id' => $this->station->id,
+            'gender_id' => $this->gender->id,
+            'schedule_type' => 'normal',
+        ]);
+        $roleOneStaff->roles()->sync([$this->adminRole->id => ['is_primary' => true]]);
+
+        $this->actingAs($roleOneStaff)
+            ->put(route('account.update'), [
+                'name' => 'Escalation Attempt',
+                'email' => $roleOneStaff->email,
+                'level' => 1,
+            ]);
+
+        $this->assertEquals(3, (int) $roleOneStaff->fresh()->level);
+
+        $route = app(\App\Services\ApprovalRoutingService::class)->resolveApprovalRoute($roleOneStaff->fresh(), 'cuti');
+        $this->assertFalse($route['is_auto_approved']);
+    }
+
+    public function test_forgot_password_send_otp_ignores_arbitrary_user_id_parameter(): void
+    {
+        $response = $this->postJson(route('forgot.send_otp'), [
+            'user_id' => $this->adminUser->id,
+            'channel' => 'email',
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJsonMissingPath('target_masked');
+        $this->assertNull(session('reset_user_id'));
     }
 }

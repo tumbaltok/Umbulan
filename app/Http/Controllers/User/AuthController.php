@@ -27,7 +27,7 @@ class AuthController extends Controller
             ->orderBy('name', 'asc')
             ->get();
 
-        $daftarRole = Role::where('role_name', 'NOT LIKE', '%admin%')
+        $daftarRole = $this->selfRegisterableRolesQuery()
             ->orderBy('role_name', 'asc')
             ->get();
 
@@ -36,6 +36,50 @@ class AuthController extends Controller
             ->get();
 
         return view('auth.register', compact('daftarStasiun', 'daftarRole', 'daftarRumahMeter'));
+    }
+
+    /**
+     * Daftar kata kunci role eksekutif/administrator yang dilarang dipilih lewat registrasi mandiri.
+     *
+     * @return array<int, string>
+     */
+    protected function blockedSelfRegistrationRoleKeywords(): array
+    {
+        return [
+            'ADMIN',
+            'ADVISOR',
+            'EXCECUTIVE',
+            'EXECUTIVE',
+            'GENERAL MANAGER',
+            'BOD',
+            'DIREKTUR',
+            'DIRECTOR',
+            'PRESIDENT',
+        ];
+    }
+
+    protected function selfRegisterableRolesQuery()
+    {
+        $query = Role::query();
+
+        foreach ($this->blockedSelfRegistrationRoleKeywords() as $keyword) {
+            $query->whereRaw('UPPER(role_name) NOT LIKE ?', ['%' . $keyword . '%']);
+        }
+
+        return $query;
+    }
+
+    protected function isBlockedSelfRegistrationRole(Role $role): bool
+    {
+        $roleName = strtoupper(trim((string) $role->role_name));
+
+        foreach ($this->blockedSelfRegistrationRoleKeywords() as $keyword) {
+            if (str_contains($roleName, $keyword)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Memproses registrasi akun karyawan baru
@@ -74,6 +118,19 @@ class AuthController extends Controller
         }
 
         $primaryRoleId = !empty($roleIds) ? $roleIds[0] : null;
+
+        if (!empty($roleIds)) {
+            $selectedRoles = Role::whereIn('id', $roleIds)->get();
+            foreach ($selectedRoles as $selectedRole) {
+                if ($this->isBlockedSelfRegistrationRole($selectedRole)) {
+                    $errorField = $request->has('roles') ? 'roles' : 'role_id';
+
+                    return back()->withErrors([
+                        $errorField => 'Jabatan pimpinan atau administrator tidak dapat dipilih melalui pendaftaran mandiri.',
+                    ])->withInput($request->except(['password', 'password_confirmation']));
+                }
+            }
+        }
 
         // Tentukan konfigurasi jadwal kerja berdasarkan tipe yang dipilih
         $scheduleType = $request->schedule_type;

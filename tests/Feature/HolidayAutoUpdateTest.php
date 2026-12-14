@@ -41,7 +41,7 @@ class HolidayAutoUpdateTest extends TestCase
 
         $this->adminUser = User::create([
             'name' => 'Super Administrator',
-            'email' => 'admin@umbulan.co.id',
+            'email' => 'admin@example.com',
             'email_verified_at' => now(),
             'password' => bcrypt('Password123!'),
             'role_id' => $roleAdmin->id,

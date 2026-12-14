@@ -51,12 +51,6 @@ class PersetujuanCutiController extends Controller
         $atasan = Auth::user();
         $tindakan = $request->tindakan;
 
-        $atasanRoleIds = $atasan->roles->pluck('id')->toArray();
-        if (empty($atasanRoleIds) && !empty($atasan->role_id)) {
-            $atasanRoleIds = [(int)$atasan->role_id];
-        }
-        $isAdmin = $atasan->isLevel1() || in_array(1, $atasanRoleIds) || $atasan->hasRole('ADMIN');
-
         DB::beginTransaction();
         try {
             // [C-02 FIX] Kunci baris pengajuan cuti (lockForUpdate) untuk mencegah double-approval

@@ -279,8 +279,7 @@ class User extends Authenticatable implements MustVerifyEmail
                 || str_contains($name, 'DIRECTOR')
                 || str_contains($name, 'GENERAL MANAGER')
                 || str_contains($name, 'BOD')
-                || str_contains($name, 'PRESIDENT')
-                || (int)($r->id ?? 0) === 1;
+                || str_contains($name, 'PRESIDENT');
         });
     }
 

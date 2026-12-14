@@ -54,7 +54,7 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
-    'portal_domain' => env('APP_PORTAL_DOMAIN', 'karyawan.umbulan.site'),
+    'portal_domain' => env('APP_PORTAL_DOMAIN', 'portal.example.com'),
     'portal_subdomain_mode' => env('PORTAL_SUBDOMAIN_MODE', 'auto'),
 
     /*

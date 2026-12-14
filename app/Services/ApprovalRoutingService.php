@@ -80,8 +80,8 @@ class ApprovalRoutingService
             $levels = 1;
         }
 
-        // 3. Cek apakah role merupakan Top Level (tanpa atasan dan tanpa approver)
-        $isTopLevel = $primaryRole->isTopLevel() || $submitter->isTopLevel();
+        // 3. Cek apakah user merupakan Eksekutif Level 1 ber-role Top Level (tanpa atasan dan tanpa approver)
+        $isTopLevel = $submitter->isLevel1() && ($primaryRole->isTopLevel() || $submitter->isTopLevel());
 
         if (empty($approver1RoleId) && $isTopLevel) {
             return [
@@ -213,7 +213,7 @@ class ApprovalRoutingService
         }
 
         // 4. Hak Akses Administrator Sistem (Admin Level 1)
-        if ($atasan->isLevel1() || $atasan->hasRole('ADMIN')) {
+        if ($atasan->isLevel1()) {
             return [
                 'authorized' => true,
                 'reason'     => null,
@@ -281,7 +281,7 @@ class ApprovalRoutingService
     public function applyPendingApprovalScope(Builder $query, User $atasan, string $module): Builder
     {
         $atasanRoleIds = $this->getUserRoleIds($atasan);
-        $isAdmin = $atasan->isLevel1() || $atasan->hasRole('ADMIN');
+        $isAdmin = $atasan->isLevel1();
 
         // Administrator memantau seluruh antrean pending global
         if ($isAdmin) {

@@ -115,4 +115,6 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    'helpdesk_address' => env('MAIL_HELPDESK_ADDRESS', 'it-helpdesk@example.com'),
+
 ];

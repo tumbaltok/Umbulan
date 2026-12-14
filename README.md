@@ -29,7 +29,7 @@
   </p>
 
   <p>
-    <sub><em>Portal internal ERP karyawan (<code>karyawan.umbulan.site</code>) &mdash; halaman portofolio publik dikelola terpisah di <a href="https://github.com/tumbaltok/Portfolio-META">Portfolio-META</a>.</em></sub>
+    <sub><em>Portal internal ERP karyawan (<code>portal.example.com</code>) &mdash; halaman portofolio publik dikelola terpisah di <a href="https://github.com/tumbaltok/Portfolio-META">Portfolio-META</a>.</em></sub>
   </p>
 </div>
 
@@ -76,7 +76,7 @@
     </td>
     <td width="50%" valign="top">
       <strong>📱 Portal Subdomain Web &amp; PWA</strong><br>
-      Berjalan khusus pada subdomain portal karyawan (<code>karyawan.umbulan.site</code>) sebagai Progressive Web App (PWA) yang dapat dipasang di desktop maupun perangkat mobile, dilengkapi Web App Manifest, Service Worker caching, fallback halaman offline, serta notifikasi database internal portal.
+      Berjalan pada domain portal karyawan terkonfigurasi (<code>APP_PORTAL_DOMAIN</code>) sebagai Progressive Web App (PWA) yang dapat dipasang di desktop maupun perangkat mobile, dilengkapi Web App Manifest, Service Worker caching, fallback halaman offline, serta notifikasi database internal portal.
     </td>
   </tr>
 </table>
@@ -129,7 +129,7 @@ flowchart LR
 ```mermaid
 flowchart TD
     subgraph Client ["Client & PWA Presentation Layer"]
-        WebPortal["Portal Karyawan & Admin (PWA)\nkaryawan.umbulan.site\nBlade + Tailwind v4 + Turbo Drive"]
+        WebPortal["Portal Karyawan & Admin (PWA)\nportal.example.com\nBlade + Tailwind v4 + Turbo Drive"]
         ServiceWorker["Service Worker (public/sw.js)\nVite Asset Cache + Offline Fallback"]
     end
 
@@ -152,8 +152,8 @@ flowchart TD
 ```
 
 ### B. Arsitektur Subdomain Portal ([routes/web.php](routes/web.php) & [EnforcePortalSubdomain.php](app/Http/Middleware/EnforcePortalSubdomain.php))
-* **Portal Karyawan Khusus (`APP_PORTAL_DOMAIN=karyawan.umbulan.site`):** Repositori ini berfokus sepenuhnya pada sistem internal ERP (`karyawan.umbulan.site`). Rute `/` langsung mengarahkan ke `/login` atau `/dashboard`. Halaman profil/portofolio perusahaan publik dipisahkan ke repositori tersendiri ([Portfolio-META](https://github.com/tumbaltok/Portfolio-META)) yang di-host di Vercel (`umbulan.site`).
-* **Guard Host Subdomain (`PORTAL_SUBDOMAIN_MODE=auto`):** Middleware `EnforcePortalSubdomain` otomatis mengalihkan permintaan web yang masih masuk melalui domain non-portal (`umbulan.site` / `www.umbulan.site`, atau host lain saat mode `strict`) langsung ke `karyawan.umbulan.site`, tanpa memengaruhi `localhost` lokal maupun aset PWA inti (`manifest.webmanifest`, `sw.js`, `offline.html`).
+* **Portal Karyawan Khusus (`APP_PORTAL_DOMAIN=portal.example.com`):** Repositori ini berfokus sepenuhnya pada sistem internal ERP (`portal.example.com`). Rute `/` langsung mengarahkan ke `/login` atau `/dashboard`. Halaman profil/portofolio perusahaan publik dipisahkan ke repositori tersendiri ([Portfolio-META](https://github.com/tumbaltok/Portfolio-META)).
+* **Guard Host Portal (`PORTAL_SUBDOMAIN_MODE=auto`):** Middleware `EnforcePortalSubdomain` otomatis mengalihkan permintaan web yang masih masuk melalui domain utama (`example.com` / `www.example.com`, atau host lain saat mode `strict`) langsung ke host pada `APP_PORTAL_DOMAIN`, tanpa memengaruhi `localhost` lokal maupun aset PWA inti (`manifest.webmanifest`, `sw.js`, `offline.html`). Set `PORTAL_SUBDOMAIN_MODE=off` jika menggunakan satu domain langsung tanpa redirect.
 
 ### C. Stack Teknologi & Pustaka Inti
 
@@ -281,7 +281,7 @@ php artisan queue:listen
 > ```bash
 > php artisan db:seed --class=TestUserSeeder
 > ```
-> Seeder ini membuat akun `admin@umbulan.site` (Level 1) dan `karyawan@umbulan.site` (Level 3) dengan kata sandi `Password123!`. Jangan jalankan di server produksi.
+> Seeder ini membuat akun testing lokal (`admin.test@example.com` Level 1 dan `karyawan.test@example.com` Level 3) dengan kata sandi dari `TEST_SEEDER_PASSWORD` di `.env` lokal. Eksekusi `DatabaseSeeder` maupun `TestUserSeeder` otomatis diblokir di environment `production`.
 
 Jalankan seluruh pengujian backend:
 ```bash
@@ -310,7 +310,7 @@ flowchart LR
 ```
 
 **Panduan Deploy 3 Langkah di aaPanel:**
-1. Buat Website baru (**PHP 8.3**) dengan mengarahkan `karyawan.domain-anda.com` ke direktori proyek Laravel, serta siapkan database MySQL.
+1. Buat Website baru (**PHP 8.3**) dengan mengarahkan `portal.domain-anda.com` ke direktori proyek Laravel, serta siapkan database MySQL.
 2. Kloning repositori ke root website dan jalankan:
    ```bash
    bash deploy.sh
@@ -352,10 +352,10 @@ flowchart LR
    APP_NAME="META Adhya Tirta Umbulan"
    APP_ENV=production
    APP_DEBUG=false
-   APP_URL=https://karyawan.domain-anda.com
-   APP_PORTAL_DOMAIN=karyawan.domain-anda.com
+   APP_URL=https://portal.domain-anda.com
+   APP_PORTAL_DOMAIN=portal.domain-anda.com
    PORTAL_SUBDOMAIN_MODE=auto
-   CORS_ALLOWED_ORIGINS=https://karyawan.domain-anda.com
+   CORS_ALLOWED_ORIGINS=https://portal.domain-anda.com
 
    DB_CONNECTION=mysql
    DB_HOST=127.0.0.1
@@ -408,14 +408,14 @@ flowchart LR
    server {
        listen 80;
        listen [::]:80;
-       server_name karyawan.domain-anda.com;
+       server_name portal.domain-anda.com;
        return 301 https://$host$request_uri;
    }
 
    server {
        listen 443 ssl http2;
        listen [::]:443 ssl http2;
-       server_name karyawan.domain-anda.com;
+       server_name portal.domain-anda.com;
 
        root /var/www/umbulan/public;
        index index.php index.html;
@@ -468,7 +468,7 @@ flowchart LR
    sudo ln -s /etc/nginx/sites-available/umbulan.conf /etc/nginx/sites-enabled/
    sudo rm -f /etc/nginx/sites-enabled/default
    sudo nginx -t && sudo systemctl reload nginx
-   sudo certbot --nginx -d karyawan.domain-anda.com
+   sudo certbot --nginx -d portal.domain-anda.com
    php artisan optimize:clear && php artisan optimize && php artisan view:cache
    ```
 
@@ -655,10 +655,10 @@ echo "=================================================================="
 
 ### 10.14. Checklist Pengujian Pasca-Deploy (Go-Live Verification)
 
-- [ ] **Subdomain Routing & SSL:** `https://karyawan.domain-anda.com` mengarah ke portal karyawan (`/login` atau `/dashboard`) dengan SSL valid, sementara domain utama (`https://domain-anda.com`) terpisah di Vercel ([Portfolio-META](https://github.com/tumbaltok/Portfolio-META)).
+- [ ] **Subdomain Routing & SSL:** `https://portal.domain-anda.com` mengarah ke portal karyawan (`/login` atau `/dashboard`) dengan SSL valid, sementara domain utama (`https://domain-anda.com`) terpisah di Vercel ([Portfolio-META](https://github.com/tumbaltok/Portfolio-META)).
 - [ ] **Email OTP & 3-Syarat Kelayakan:** Registrasi dan OTP email terkirim normal; pengguna baru berhasil mengisi verifikasi email, tanda tangan digital, dan jadwal kerja.
 - [ ] **Pengajuan Cuti, CAR & MPR:** Kalender jadwal kerja termuat normal beserta hari libur SKB 3 Menteri; pengajuan, approval berjenjang, dan cetak PDF A4 berjalan lancar.
-- [ ] **Progressive Web App (PWA):** `https://karyawan.domain-anda.com/manifest.webmanifest` dan `/sw.js` dapat diakses dengan HTTPS valid, aplikasi dapat diinstal dari browser (*Add to Home Screen / Install App*), dan fallback `/offline.html` muncul saat koneksi terputus.
+- [ ] **Progressive Web App (PWA):** `https://portal.domain-anda.com/manifest.webmanifest` dan `/sw.js` dapat diakses dengan HTTPS valid, aplikasi dapat diinstal dari browser (*Add to Home Screen / Install App*), dan fallback `/offline.html` muncul saat koneksi terputus.
 - [ ] **Audit Log Produksi:**
   ```bash
   tail -n 50 /var/www/umbulan/storage/logs/laravel-$(date +%Y-%m-%d).log

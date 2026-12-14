@@ -286,7 +286,7 @@
                             title="Pasang Portal sebagai Aplikasi">
                             <i class="fa-solid fa-download text-xs"></i> Pasang Aplikasi
                         </button>
-                        <a href="mailto:it-helpdesk@umbulan.co.id?subject=Bantuan%20Akses%20Login%20ERP" class="text-xs font-semibold text-sky-700 hover:text-sky-800 border border-sky-200 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5">
+                        <a href="mailto:{{ config('mail.helpdesk_address', 'it-helpdesk@example.com') }}?subject=Bantuan%20Akses%20Login%20ERP" class="text-xs font-semibold text-sky-700 hover:text-sky-800 border border-sky-200 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5">
                             <i class="fa-solid fa-envelope text-sky-600 text-sm"></i> Kontak IT Helpdesk
                         </a>
                     </div>

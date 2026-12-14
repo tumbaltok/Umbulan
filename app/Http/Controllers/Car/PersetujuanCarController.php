@@ -44,11 +44,6 @@ class PersetujuanCarController extends Controller
         }
 
         $atasan = Auth::user();
-        $atasanRoleIds = $atasan->roles->pluck('id')->toArray();
-        if (empty($atasanRoleIds) && !empty($atasan->role_id)) {
-            $atasanRoleIds = [(int)$atasan->role_id];
-        }
-        $isAdmin = $atasan->isLevel1() || in_array(1, $atasanRoleIds) || $atasan->hasRole('ADMIN');
 
         DB::beginTransaction();
         try {

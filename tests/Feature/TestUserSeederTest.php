@@ -19,8 +19,8 @@ class TestUserSeederTest extends TestCase
         // Pastikan idempoten jika dijalankan dua kali
         $this->seed(DatabaseSeeder::class);
 
-        $admin = User::where('email', 'admin@umbulan.site')->first();
-        $karyawan = User::where('email', 'karyawan@umbulan.site')->first();
+        $admin = User::where('email', 'admin.test@example.com')->first();
+        $karyawan = User::where('email', 'karyawan.test@example.com')->first();
 
         $this->assertNotNull($admin);
         $this->assertEquals(1, (int) $admin->level);
@@ -32,6 +32,23 @@ class TestUserSeederTest extends TestCase
         $this->assertNotNull($karyawan->email_verified_at);
         $this->assertTrue(Hash::check('Password123!', $karyawan->password));
 
-        $this->assertEquals(2, User::whereIn('email', ['admin@umbulan.site', 'karyawan@umbulan.site'])->count());
+        $this->assertEquals(2, User::whereIn('email', ['admin.test@example.com', 'karyawan.test@example.com'])->count());
+    }
+
+    public function test_seeder_is_blocked_in_production_environment(): void
+    {
+        $originalEnv = $this->app['env'];
+
+        try {
+            $this->app['env'] = 'production';
+
+            $this->artisan('db:seed', ['--force' => true])->assertSuccessful();
+            $this->assertEquals(0, User::count());
+
+            $this->expectException(\RuntimeException::class);
+            app(\Database\Seeders\TestUserSeeder::class)->run();
+        } finally {
+            $this->app['env'] = $originalEnv;
+        }
     }
 }

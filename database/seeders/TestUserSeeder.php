@@ -16,6 +16,12 @@ class TestUserSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new \RuntimeException('TestUserSeeder tidak boleh dijalankan pada environment production.');
+        }
+
+        $defaultPassword = (string) env('TEST_SEEDER_PASSWORD', 'Password123!');
+
         $station = Station::firstOrCreate(
             ['kode_stasiun' => 'UMBULAN'],
             [
@@ -41,11 +47,11 @@ class TestUserSeeder extends Seeder
 
         // 1. Akun Admin / Approver (Level 1)
         $admin = User::updateOrCreate(
-            ['email' => 'admin@umbulan.site'],
+            ['email' => 'admin.test@example.com'],
             [
                 'nip' => 'ADM-TEST-01',
                 'name' => 'Admin Test',
-                'password' => 'Password123!',
+                'password' => $defaultPassword,
                 'role_id' => $roleAdmin->id,
                 'level' => 1,
                 'gender' => 'Laki-laki',
@@ -62,11 +68,11 @@ class TestUserSeeder extends Seeder
 
         // 2. Akun Karyawan Biasa (Level 3)
         $karyawan = User::updateOrCreate(
-            ['email' => 'karyawan@umbulan.site'],
+            ['email' => 'karyawan.test@example.com'],
             [
                 'nip' => 'KRY-TEST-01',
                 'name' => 'Karyawan Test',
-                'password' => 'Password123!',
+                'password' => $defaultPassword,
                 'role_id' => $roleKaryawan->id,
                 'level' => 3,
                 'gender' => 'Laki-laki',

@@ -9,8 +9,8 @@ use Symfony\Component\HttpFoundation\Response;
 class EnforcePortalSubdomain
 {
     /**
-     * Memastikan seluruh akses web ERP dilayani melalui subdomain portal (karyawan.umbulan.site).
-     * Mengalihkan host non-portal ke subdomain portal, sambil tetap aman di localhost, aset PWA, dan health-check.
+     * Memastikan seluruh akses web ERP dilayani melalui domain portal terkonfigurasi.
+     * Mengalihkan host non-portal ke domain portal, sambil tetap aman di localhost, aset PWA, dan health-check.
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -24,13 +24,13 @@ class EnforcePortalSubdomain
             return $next($request);
         }
 
-        $portalDomain = strtolower(trim((string) config('app.portal_domain', 'karyawan.umbulan.site')));
+        $portalDomain = strtolower(trim((string) config('app.portal_domain', 'portal.example.com')));
         if ($portalDomain === '') {
             return $next($request);
         }
 
         $host = strtolower($request->getHost());
-        $isPortalHost = ($host === $portalDomain) || str_starts_with($host, 'karyawan.');
+        $isPortalHost = ($host === $portalDomain);
         if ($isPortalHost) {
             return $next($request);
         }

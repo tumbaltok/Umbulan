@@ -120,10 +120,10 @@ class ForgotPasswordController extends Controller
         $user = null;
         if (session()->has('reset_candidate_id')) {
             $user = User::find(session('reset_candidate_id'));
+        } elseif (session()->has('reset_user_id')) {
+            $user = User::find(session('reset_user_id'));
         } elseif ($request->filled('identity')) {
             $user = $this->findUserByIdentity(trim($request->identity));
-        } elseif ($request->filled('user_id')) {
-            $user = User::find($request->user_id);
         }
 
         if (!$user) {
@@ -378,7 +378,7 @@ class ForgotPasswordController extends Controller
             return redirect()->route('forgot');
         }
 
-        $request->merge(['user_id' => $user->id, 'channel' => 'email']);
+        $request->merge(['channel' => 'email']);
         return $this->sendOtp($request);
     }
 

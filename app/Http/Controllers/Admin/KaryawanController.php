@@ -56,8 +56,8 @@ class KaryawanController extends Controller
 
         $userRoles = $currentUser->roles;
 
-        $isAdminRole = $currentUser->isLevel1() || $userRoles->contains('id', 1) || $currentUser->role_id === 1;
-        $hasTopRole  = $userRoles->contains(fn($r) => empty($r->parent_role_id));
+        $isAdminRole = $currentUser->isLevel1();
+        $hasTopRole  = $currentUser->isLevel2() && $userRoles->contains(fn($r) => empty($r->parent_role_id));
 
         if (! $isAdminRole && ! $hasTopRole) {
             $userRoleIds = $userRoles->pluck('id')->filter()->toArray();
@@ -132,8 +132,8 @@ class KaryawanController extends Controller
 
             // [SEC-08 FIX] Otorisasi IDOR: Validasi kepemilikan / hierarki role untuk Atasan Level 2
             $userRoles = $currentUser->roles;
-            $isAdminRole = $currentUser->isLevel1() || $userRoles->contains('id', 1) || $currentUser->role_id === 1;
-            $hasTopRole  = $userRoles->contains(fn($r) => empty($r->parent_role_id));
+            $isAdminRole = $currentUser->isLevel1();
+            $hasTopRole  = $currentUser->isLevel2() && $userRoles->contains(fn($r) => empty($r->parent_role_id));
 
             // Jika bukan administrator dan bukan melihat profil diri sendiri, pastikan target adalah bawahan hierarkis
             if (! $isAdminRole && ! $hasTopRole && $currentUser->id !== $karyawan->id) {
@@ -206,7 +206,7 @@ class KaryawanController extends Controller
     public function updateSaldoCuti(Request $request, int $id)
     {
         $currentUser = Auth::user();
-        if (!$currentUser->isLevel1() && !$currentUser->hasRole('ADMIN')) {
+        if (!$currentUser->isLevel1()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Akses ditolak: Hanya Administrator Level 1 yang berwenang memperbarui sisa saldo cuti.',
@@ -232,7 +232,7 @@ class KaryawanController extends Controller
     public function updateRoles(Request $request, int $id)
     {
         $currentUser = Auth::user();
-        if (!$currentUser->isLevel1() && !$currentUser->hasRole('ADMIN')) {
+        if (!$currentUser->isLevel1()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Akses ditolak: Hanya Administrator Level 1 yang berwenang mengubah peran/jabatan karyawan.',
@@ -314,7 +314,7 @@ class KaryawanController extends Controller
     public function updateStation(Request $request, int $id): JsonResponse
     {
         $currentUser = Auth::user();
-        if (!$currentUser->isLevel1() && !$currentUser->hasRole('ADMIN')) {
+        if (!$currentUser->isLevel1()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Akses ditolak: Hanya Administrator Level 1 yang berwenang mengubah lokasi stasiun kerja karyawan.',

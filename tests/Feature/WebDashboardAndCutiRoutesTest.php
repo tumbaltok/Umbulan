@@ -17,8 +17,8 @@ class WebDashboardAndCutiRoutesTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $admin = User::where('email', 'admin@umbulan.site')->firstOrFail();
-        $karyawan = User::where('email', 'karyawan@umbulan.site')->firstOrFail();
+        $admin = User::where('email', 'admin.test@example.com')->firstOrFail();
+        $karyawan = User::where('email', 'karyawan.test@example.com')->firstOrFail();
 
         $station = Station::firstOrFail();
         $role = Role::firstOrFail();
@@ -26,7 +26,7 @@ class WebDashboardAndCutiRoutesTest extends TestCase
         $femaleUser = User::create([
             'nip' => 'FEM-001',
             'name' => 'Karyawan Perempuan',
-            'email' => 'perempuan@umbulan.site',
+            'email' => 'perempuan@example.com',
             'password' => bcrypt('Password123!'),
             'role_id' => $role->id,
             'level' => 3,
@@ -42,46 +42,46 @@ class WebDashboardAndCutiRoutesTest extends TestCase
 
         // Dashboard, riwayat pengajuan, & profil untuk akun karyawan laki-laki
         $this->actingAs($karyawan)
-            ->get('https://karyawan.umbulan.site/dashboard')
+            ->get('https://portal.example.com/dashboard')
             ->assertStatus(200)
             ->assertSee('Kalender Jadwal Kerja')
             ->assertDontSee('Biometrik Wajah');
 
         $this->actingAs($karyawan)
-            ->get('https://karyawan.umbulan.site/cuti/riwayat')
+            ->get('https://portal.example.com/cuti/riwayat')
             ->assertStatus(200);
 
         $this->actingAs($karyawan)
-            ->get('https://karyawan.umbulan.site/car/riwayat')
+            ->get('https://portal.example.com/car/riwayat')
             ->assertStatus(200);
 
         $this->actingAs($karyawan)
-            ->get('https://karyawan.umbulan.site/mpr/riwayat')
+            ->get('https://portal.example.com/mpr/riwayat')
             ->assertStatus(200);
 
         $this->actingAs($karyawan)
-            ->get('https://karyawan.umbulan.site/profile')
+            ->get('https://portal.example.com/profile')
             ->assertStatus(200)
             ->assertDontSee('Biometrik Wajah');
 
         // Dashboard & riwayat cuti untuk akun perempuan (query Saldo Cuti Haid via SubCuti)
         $this->actingAs($femaleUser)
-            ->get('https://karyawan.umbulan.site/dashboard')
+            ->get('https://portal.example.com/dashboard')
             ->assertStatus(200)
             ->assertSee('Saldo Cuti Haid');
 
         $this->actingAs($femaleUser)
-            ->get('https://karyawan.umbulan.site/cuti/riwayat')
+            ->get('https://portal.example.com/cuti/riwayat')
             ->assertStatus(200);
 
         // Halaman admin stasiun, karyawan, role, holidays, persetujuan, & record
         $this->actingAs($admin)
-            ->get('https://karyawan.umbulan.site/admin/stations')
+            ->get('https://portal.example.com/admin/stations')
             ->assertStatus(200)
             ->assertDontSee('Radius GPS');
 
         $this->actingAs($admin)
-            ->get('https://karyawan.umbulan.site/admin/karyawan')
+            ->get('https://portal.example.com/admin/karyawan')
             ->assertStatus(200)
             ->assertDontSee('Reset Biometrik');
 
@@ -96,7 +96,7 @@ class WebDashboardAndCutiRoutesTest extends TestCase
             '/admin/record/mpr',
         ] as $adminPath) {
             $this->actingAs($admin)
-                ->get("https://karyawan.umbulan.site{$adminPath}")
+                ->get("https://portal.example.com{$adminPath}")
                 ->assertStatus(200);
         }
 
@@ -104,7 +104,7 @@ class WebDashboardAndCutiRoutesTest extends TestCase
         $karyawan->forceFill(['signature' => 'signatures/dummy.png'])->save();
         foreach (['/cuti/ajukan', '/car/ajukan', '/mpr/ajukan'] as $createPath) {
             $response = $this->actingAs($karyawan)
-                ->get("https://karyawan.umbulan.site{$createPath}")
+                ->get("https://portal.example.com{$createPath}")
                 ->assertStatus(200);
 
             if ($createPath === '/cuti/ajukan') {

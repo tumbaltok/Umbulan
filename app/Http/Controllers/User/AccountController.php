@@ -23,10 +23,7 @@ class AccountController extends Controller
      */
     protected function isAdminUser(User $user): bool
     {
-        return $user->isLevel1()
-            || (int) $user->role_id === 1
-            || $user->hasRole('ADMIN')
-            || $user->roles->contains('id', 1);
+        return $user->isLevel1();
     }
     // Menampilkan halaman pengaturan akun dan profil pengguna
     public function index()
@@ -53,16 +50,7 @@ class AccountController extends Controller
             ->get();
 
         // Data administrator aktif untuk kontak email penyesuaian jadwal
-        $adminUsers = User::where(function ($q) {
-                $q->where('role_id', 1)
-                  ->orWhere('level', 1)
-                  ->orWhereHas('role', function ($r) {
-                      $r->where('role_name', 'LIKE', '%ADMIN%');
-                  })
-                  ->orWhereHas('roles', function ($r) {
-                      $r->where('roles.id', 1)->orWhere('roles.role_name', 'LIKE', '%ADMIN%');
-                  });
-            })
+        $adminUsers = User::where('level', 1)
             ->whereNotNull('email')
             ->with(['role', 'roles', 'station'])
             ->orderBy('name', 'asc')

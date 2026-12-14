@@ -11,36 +11,46 @@ class SubdomainRoutingTest extends TestCase
 {
     use DatabaseMigrations;
 
-    public function test_non_portal_umbulan_hosts_redirect_all_web_paths_including_root_to_karyawan_subdomain(): void
+    protected function setUp(): void
     {
-        $this->get('https://umbulan.site/')
-            ->assertStatus(302)
-            ->assertRedirect('https://karyawan.umbulan.site/');
+        parent::setUp();
 
-        $this->get('https://umbulan.site/login')
-            ->assertStatus(302)
-            ->assertRedirect('https://karyawan.umbulan.site/login');
+        config([
+            'app.portal_domain' => 'portal.example.com',
+            'app.portal_subdomain_mode' => 'auto',
+        ]);
+    }
 
-        $this->get('https://umbulan.site/register')
+    public function test_non_portal_apex_hosts_redirect_all_web_paths_including_root_to_portal_domain(): void
+    {
+        $this->get('https://example.com/')
             ->assertStatus(302)
-            ->assertRedirect('https://karyawan.umbulan.site/register');
+            ->assertRedirect('https://portal.example.com/');
 
-        $this->get('https://www.umbulan.site/dashboard')
+        $this->get('https://example.com/login')
             ->assertStatus(302)
-            ->assertRedirect('https://karyawan.umbulan.site/dashboard');
+            ->assertRedirect('https://portal.example.com/login');
+
+        $this->get('https://example.com/register')
+            ->assertStatus(302)
+            ->assertRedirect('https://portal.example.com/register');
+
+        $this->get('https://www.example.com/dashboard')
+            ->assertStatus(302)
+            ->assertRedirect('https://portal.example.com/dashboard');
     }
 
     public function test_strict_mode_redirects_unknown_non_portal_hosts_to_configured_portal_domain(): void
     {
         config(['app.portal_subdomain_mode' => 'strict']);
 
-        $this->get('https://example.com/')
+        $this->get('https://unauthorized.test/')
             ->assertStatus(302)
-            ->assertRedirect('https://karyawan.umbulan.site/');
+            ->assertRedirect('https://portal.example.com/');
 
-        $this->get('https://example.com/cuti/riwayat')
+        $this->get('https://karyawan.unauthorized.test/cuti/riwayat')
             ->assertStatus(302)
-            ->assertRedirect('https://karyawan.umbulan.site/cuti/riwayat');
+            ->assertRedirect('https://portal.example.com/cuti/riwayat');
     }
 
     public function test_landing_welcome_view_is_removed_from_portal_project(): void
@@ -48,17 +58,17 @@ class SubdomainRoutingTest extends TestCase
         $this->assertFalse(view()->exists('welcome'));
     }
 
-    public function test_karyawan_subdomain_serves_auth_and_redirects_root_appropriately(): void
+    public function test_portal_subdomain_serves_auth_and_redirects_root_appropriately(): void
     {
-        // Tamu mengakses root karyawan.umbulan.site -> diarahkan ke login
-        $this->get('https://karyawan.umbulan.site/')
+        // Tamu mengakses root portal -> diarahkan ke login
+        $this->get('https://portal.example.com/')
             ->assertStatus(302)
             ->assertRedirect(route('login'));
 
-        $this->get('https://karyawan.umbulan.site/login')
+        $this->get('https://portal.example.com/login')
             ->assertStatus(200);
 
-        $this->get('https://karyawan.umbulan.site/register')
+        $this->get('https://portal.example.com/register')
             ->assertStatus(200);
 
         $station = Station::firstOrCreate(
@@ -71,7 +81,7 @@ class SubdomainRoutingTest extends TestCase
 
         $user = User::create([
             'name' => 'Staff Subdomain',
-            'email' => 'staff@umbulan.site',
+            'email' => 'staff@example.com',
             'password' => bcrypt('Password123!'),
             'station_id' => $station->id,
             'gender' => 'Laki-laki',
@@ -80,9 +90,9 @@ class SubdomainRoutingTest extends TestCase
             'email_verified_at' => now(),
         ]);
 
-        // Karyawan yang sudah login mengakses root karyawan.umbulan.site -> masuk dashboard
+        // Karyawan yang sudah login mengakses root portal -> masuk dashboard
         $this->actingAs($user)
-            ->get('https://karyawan.umbulan.site/')
+            ->get('https://portal.example.com/')
             ->assertStatus(302)
             ->assertRedirect(route('dashboard'));
     }

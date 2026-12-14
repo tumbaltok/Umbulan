@@ -59,7 +59,7 @@ class UserRegistrationScheduleAndPhoneTest extends TestCase
     {
         $response = $this->post(route('register.post'), [
             'name' => 'Karyawan Baru',
-            'email' => 'karyawan.baru@umbulan.co.id',
+            'email' => 'karyawan.baru@example.com',
             'gender_id' => $this->gender->id,
             'station_id' => $this->station->id,
             'roles' => [$this->role->id],
@@ -79,7 +79,7 @@ class UserRegistrationScheduleAndPhoneTest extends TestCase
         // Setup user dengan email yang sudah terdaftar
         User::create([
             'name' => 'User Lama',
-            'email' => 'lama@umbulan.co.id',
+            'email' => 'lama@example.com',
             'password' => bcrypt('Password123!'),
             'role_id' => $this->role->id,
             'station_id' => $this->station->id,
@@ -90,7 +90,7 @@ class UserRegistrationScheduleAndPhoneTest extends TestCase
         // Coba mendaftar dengan email yang sama (duplikat)
         $responseDuplicate = $this->post(route('register.post'), [
             'name' => 'User Kembar',
-            'email' => 'lama@umbulan.co.id',
+            'email' => 'lama@example.com',
             'gender_id' => $this->gender->id,
             'station_id' => $this->station->id,
             'roles' => [$this->role->id],
@@ -123,7 +123,7 @@ class UserRegistrationScheduleAndPhoneTest extends TestCase
     {
         $response = $this->post(route('register.post'), [
             'name' => 'Budi Reguler',
-            'email' => 'budi.reguler@umbulan.co.id',
+            'email' => 'budi.reguler@example.com',
             'gender_id' => $this->gender->id,
             'station_id' => $this->station->id,
             'roles' => [$this->role->id],
@@ -134,7 +134,7 @@ class UserRegistrationScheduleAndPhoneTest extends TestCase
 
         $response->assertRedirect(route('login'));
 
-        $user = User::where('email', 'budi.reguler@umbulan.co.id')->first();
+        $user = User::where('email', 'budi.reguler@example.com')->first();
         $this->assertNotNull($user);
         $this->assertEquals('normal', $user->schedule_type);
         $this->assertEquals(['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], $user->normal_work_days);
@@ -150,7 +150,7 @@ class UserRegistrationScheduleAndPhoneTest extends TestCase
     {
         $response = $this->post(route('register.post'), [
             'name' => 'Siti Enam Hari',
-            'email' => 'siti.6hari@umbulan.co.id',
+            'email' => 'siti.6hari@example.com',
             'gender_id' => $this->gender->id,
             'station_id' => $this->station->id,
             'roles' => [$this->role->id],
@@ -160,7 +160,7 @@ class UserRegistrationScheduleAndPhoneTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors(['schedule_type']);
-        $this->assertNull(User::where('email', 'siti.6hari@umbulan.co.id')->first());
+        $this->assertNull(User::where('email', 'siti.6hari@example.com')->first());
     }
 
     /**
@@ -170,7 +170,7 @@ class UserRegistrationScheduleAndPhoneTest extends TestCase
     {
         $response = $this->post(route('register.post'), [
             'name' => 'Agus Roster',
-            'email' => 'agus.roster@umbulan.co.id',
+            'email' => 'agus.roster@example.com',
             'gender_id' => $this->gender->id,
             'station_id' => $this->station->id,
             'roles' => [$this->role->id],
@@ -182,7 +182,7 @@ class UserRegistrationScheduleAndPhoneTest extends TestCase
 
         $response->assertRedirect(route('login'));
 
-        $user = User::where('email', 'agus.roster@umbulan.co.id')->first();
+        $user = User::where('email', 'agus.roster@example.com')->first();
         $this->assertNotNull($user);
         $this->assertEquals('roster', $user->schedule_type);
         $this->assertNull($user->normal_work_days);

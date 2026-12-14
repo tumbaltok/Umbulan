@@ -83,7 +83,7 @@ class PwaConfigurationTest extends TestCase
         $user = User::create([
             'nip' => 'PWA-001',
             'name' => 'Pengguna PWA',
-            'email' => 'pwa.user@umbulan.site',
+            'email' => 'pwa.user@example.com',
             'email_verified_at' => now(),
             'password' => Hash::make('Password123!'),
             'role_id' => $role->id,
@@ -130,7 +130,7 @@ class PwaConfigurationTest extends TestCase
         $user = User::create([
             'nip' => 'NTF-001',
             'name' => 'Penerima Notif',
-            'email' => 'notif@umbulan.site',
+            'email' => 'notif@example.com',
             'email_verified_at' => now(),
             'password' => Hash::make('Password123!'),
             'role_id' => $role->id,
@@ -181,7 +181,7 @@ class PwaConfigurationTest extends TestCase
 
         try {
             $this->app['env'] = 'production';
-            url()->forceRootUrl('https://karyawan.meta.site');
+            url()->forceRootUrl('https://portal.example.com');
             url()->forceScheme('https');
 
             $user = $this->createEmailTestUser('prod');
@@ -194,7 +194,7 @@ class PwaConfigurationTest extends TestCase
             $raw = str_replace("=\r\n", '', $sent->toString());
             $this->assertStringNotContainsString('multipart/related', $raw);
             $this->assertStringNotContainsString('Content-Disposition: inline', $raw);
-            $this->assertStringContainsString('https://karyawan.meta.site/images/iconfav.png', $raw);
+            $this->assertStringContainsString('https://portal.example.com/images/iconfav.png', $raw);
         } finally {
             url()->forceRootUrl(null);
             url()->forceScheme(null);
@@ -209,7 +209,7 @@ class PwaConfigurationTest extends TestCase
 
         try {
             $this->app['env'] = 'production';
-            url()->forceRootUrl('http://umbulan.test');
+            url()->forceRootUrl('http://portal.test');
             url()->forceScheme('http');
 
             $user = $this->createEmailTestUser('prod-http');
@@ -241,7 +241,7 @@ class PwaConfigurationTest extends TestCase
         return User::create([
             'nip' => 'EML-' . strtoupper($suffix),
             'name' => 'User Email ' . $suffix,
-            'email' => "email.{$suffix}@umbulan.site",
+            'email' => "email.{$suffix}@example.com",
             'password' => Hash::make('Password123!'),
             'role_id' => $role->id,
             'level' => 3,
