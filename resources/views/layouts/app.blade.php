@@ -103,20 +103,28 @@
         /* Animasi dasar dropdown menu */
         .dropdown-content, .sub-dropdown-content {
             max-height: 0;
+            opacity: 0;
+            transform: translateY(-4px);
             overflow: hidden;
-            transition: max-height 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            transition: max-height 0.34s var(--sidebar-easing),
+                        opacity 0.22s ease,
+                        transform 0.28s var(--sidebar-easing);
         }
 
         .dropdown-container.dropdown-open > .dropdown-content {
-            max-height: 1000px;
+            max-height: 440px;
+            opacity: 1;
+            transform: translateY(0);
         }
 
         .sub-dropdown-container.sub-dropdown-open > .sub-dropdown-content {
-            max-height: 500px;
+            max-height: 240px;
+            opacity: 1;
+            transform: translateY(0);
         }
 
         .chevron-icon, .sub-chevron-icon, .navbar-profile-chevron {
-            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            transition: transform 0.3s var(--sidebar-easing);
         }
 
         .dropdown-open > .dropdown-btn .chevron-icon,
@@ -150,15 +158,21 @@
             background: rgba(56, 189, 248, 0.5);
         }
 
-        /* Transisi sidebar mobile & desktop yang Halus, Terpadu & Modern */
+        /* Transisi sidebar mobile & desktop yang sangat halus, konsisten, dan bebas jitter */
         :root {
-            --sidebar-easing: cubic-bezier(0.4, 0, 0.2, 1);
-            --sidebar-duration: 0.32s;
+            --sidebar-easing: cubic-bezier(0.42, 0, 0.16, 1);
+            --sidebar-duration: 0.52s;
+        }
+
+        .sidebar-no-transition,
+        .sidebar-no-transition * {
+            transition: none !important;
         }
 
         #sidebarApp {
-            will-change: transform, width;
-            transition: transform var(--sidebar-duration) var(--sidebar-easing),
+            will-change: translate, transform, width;
+            transition: translate var(--sidebar-duration) var(--sidebar-easing),
+                        transform var(--sidebar-duration) var(--sidebar-easing),
                         width var(--sidebar-duration) var(--sidebar-easing),
                         box-shadow var(--sidebar-duration) var(--sidebar-easing),
                         background-color 0.25s ease,
@@ -166,65 +180,107 @@
         }
 
         #sidebarBackdrop {
+            will-change: opacity;
+            visibility: hidden;
             transition: opacity var(--sidebar-duration) var(--sidebar-easing),
-                        visibility var(--sidebar-duration) var(--sidebar-easing);
+                        visibility 0s linear var(--sidebar-duration);
         }
 
-        /* Mobile sidebar */
+        #sidebarBackdrop.is-open {
+            visibility: visible;
+            transition: opacity var(--sidebar-duration) var(--sidebar-easing),
+                        visibility 0s linear 0s;
+        }
+
+        /* Mobile sidebar drawer */
         @media (max-width: 767px) {
             #sidebarApp {
-                width: 18rem !important; /* 288px */
+                width: 18rem !important;
+                min-width: 18rem !important;
+                visibility: hidden;
+                transition: translate var(--sidebar-duration) var(--sidebar-easing),
+                            transform var(--sidebar-duration) var(--sidebar-easing),
+                            box-shadow var(--sidebar-duration) var(--sidebar-easing),
+                            visibility 0s linear var(--sidebar-duration),
+                            background-color 0.25s ease,
+                            border-color 0.25s ease;
+            }
+            #sidebarApp.translate-x-0 {
+                visibility: visible;
+                transition: translate var(--sidebar-duration) var(--sidebar-easing),
+                            transform var(--sidebar-duration) var(--sidebar-easing),
+                            box-shadow var(--sidebar-duration) var(--sidebar-easing),
+                            visibility 0s linear 0s,
+                            background-color 0.25s ease,
+                            border-color 0.25s ease;
             }
             #sidebarApp #pinSidebarBtn {
                 display: none !important;
             }
             #sidebarApp .hide-on-collapse {
                 opacity: 1 !important;
-                max-width: none !important;
                 transform: none !important;
                 pointer-events: auto !important;
-                white-space: normal !important;
-                display: block !important;
-            }
-            #sidebarApp .sidebar-header-bg .hide-on-collapse {
-                display: block !important;
-            }
-            #sidebarApp .sidebar-nav-container .hide-on-collapse {
-                display: inline-block !important;
-            }
-            #sidebarApp .dropdown-btn .hide-on-collapse,
-            #sidebarApp a .hide-on-collapse {
-                display: inline-block !important;
             }
         }
 
-        /* Desktop Sidebar (Hover-mode & Pinned Mode) */
+        /* Desktop Sidebar (Hover-mode & Pinned Mode - Zero-Reflow Rail) */
         @media (min-width: 768px) {
             #sidebarApp {
-                transition: width var(--sidebar-duration) var(--sidebar-easing),
-                            box-shadow var(--sidebar-duration) var(--sidebar-easing);
-            }
-
-            .sidebar-hover-mode,
-            .sidebar-pinned-mode {
-                width: 5.25rem; /* ~84px saat kuncup */
+                visibility: visible;
                 overflow: hidden !important;
-                will-change: width;
+                transition: width var(--sidebar-duration) var(--sidebar-easing),
+                            box-shadow var(--sidebar-duration) var(--sidebar-easing),
+                            background-color 0.25s ease,
+                            border-color 0.25s ease;
             }
 
-            .sidebar-hover-mode:hover,
-            .sidebar-pinned-mode:not(.sidebar-pinned-collapsed),
-            html.sidebar-pinned-init .sidebar-hover-mode,
-            html.sidebar-pinned-init .sidebar-pinned-mode {
+            #sidebarApp.sidebar-hover-mode,
+            #sidebarApp.sidebar-pinned-mode.sidebar-pinned-collapsed {
+                width: 5.25rem; /* 84px saat kuncup */
+            }
+
+            /* Panel dalam menjaga lebar tetap 18rem agar teks & layout tidak pernah reflow saat width berubah */
+            #sidebarApp .sidebar-header-bg,
+            #sidebarApp .sidebar-nav-container,
+            #sidebarApp .sidebar-footer-panel {
                 width: 18rem !important;
-                box-shadow: 10px 0 30px -5px rgba(0, 0, 0, 0.08);
+                min-width: 18rem !important;
             }
 
-            html.dark .sidebar-hover-mode:hover,
-            html.dark .sidebar-pinned-mode:not(.sidebar-pinned-collapsed),
-            html.dark.sidebar-pinned-init .sidebar-hover-mode,
-            html.dark.sidebar-pinned-init .sidebar-pinned-mode {
-                box-shadow: 14px 0 35px -5px rgba(0, 0, 0, 0.5);
+            /* Posisi logo & ikon dikunci tepat di tengah 84px (logo 20px + 44px + 20px; ikon 23px + 38px + 23px) */
+            #sidebarApp .sidebar-header-bg {
+                padding-left: 1.25rem !important;
+                padding-right: 1rem !important;
+            }
+
+            #sidebarApp .sidebar-nav-container {
+                padding-left: 0.75rem !important;
+                padding-right: 0.75rem !important;
+            }
+
+            #sidebarApp .sidebar-nav-link,
+            #sidebarApp .dropdown-btn,
+            #sidebarApp .sidebar-logout-btn {
+                padding-left: 0.6875rem !important;
+                padding-right: 0.75rem !important;
+                transition: background-color 0.34s var(--sidebar-easing),
+                            border-color 0.34s var(--sidebar-easing),
+                            color 0.24s ease,
+                            box-shadow 0.34s var(--sidebar-easing) !important;
+            }
+
+            #sidebarApp.sidebar-hover-mode:hover,
+            #sidebarApp.sidebar-pinned-mode:not(.sidebar-pinned-collapsed),
+            html.sidebar-pinned-init #sidebarApp {
+                width: 18rem;
+                box-shadow: 12px 0 32px -6px rgba(15, 23, 42, 0.09);
+            }
+
+            html.dark #sidebarApp.sidebar-hover-mode:hover,
+            html.dark #sidebarApp.sidebar-pinned-mode:not(.sidebar-pinned-collapsed),
+            html.dark.sidebar-pinned-init #sidebarApp {
+                box-shadow: 14px 0 36px -6px rgba(2, 6, 23, 0.55);
             }
 
             .sidebar-hover-mode .sidebar-nav-container,
@@ -238,111 +294,70 @@
                 overflow-y: auto;
             }
 
-            /* --- Animasi Teks & Label Halus (Fade + Slide + Width Collapse) --- */
+            /* --- Animasi Label & Elemen Teks (Pure Opacity + Transform tanpa layout reflow) --- */
             .hide-on-collapse {
-                display: inline-block;
-                max-width: 0;
                 opacity: 0;
-                overflow: hidden;
-                white-space: nowrap;
+                transform: translateX(-10px);
                 pointer-events: none;
-                transform: translateX(-8px);
-                transition: opacity 0.18s var(--sidebar-easing),
-                            transform 0.22s var(--sidebar-easing),
-                            max-width var(--sidebar-duration) var(--sidebar-easing),
-                            margin 0.25s var(--sidebar-easing),
-                            padding 0.25s var(--sidebar-easing);
-                vertical-align: middle;
+                white-space: nowrap;
+                transition: opacity 0.26s ease,
+                            transform 0.36s var(--sidebar-easing);
             }
 
             .sidebar-hover-mode:hover .hide-on-collapse,
             .sidebar-pinned-mode:not(.sidebar-pinned-collapsed) .hide-on-collapse,
             html.sidebar-pinned-init .sidebar-hover-mode .hide-on-collapse,
             html.sidebar-pinned-init .sidebar-pinned-mode .hide-on-collapse {
-                max-width: 220px !important;
                 opacity: 1 !important;
                 transform: translateX(0) !important;
                 pointer-events: auto !important;
-                transition: opacity 0.24s var(--sidebar-easing) 0.07s,
-                            transform 0.24s var(--sidebar-easing) 0.07s,
-                            max-width var(--sidebar-duration) var(--sidebar-easing);
+                transition: opacity 0.34s var(--sidebar-easing) 0.12s,
+                            transform 0.42s var(--sidebar-easing) 0.06s;
             }
 
-            /* Judul Grup Navigasi (Menu Utama, Administrasi ERP, Sistem) */
-            div.hide-on-collapse {
+            /* Judul grup menjaga tinggi tetap agar daftar ikon di bawahnya tidak naik-turun */
+            .sidebar-nav-container > div.hide-on-collapse {
                 display: block;
-                transition: max-height var(--sidebar-duration) var(--sidebar-easing),
-                            opacity 0.2s var(--sidebar-easing),
-                            padding var(--sidebar-duration) var(--sidebar-easing),
-                            margin var(--sidebar-duration) var(--sidebar-easing);
+                white-space: normal;
             }
 
-            .sidebar-hover-mode:not(:hover) div.hide-on-collapse,
-            .sidebar-pinned-mode.sidebar-pinned-collapsed div.hide-on-collapse {
-                max-height: 0 !important;
-                opacity: 0 !important;
-                padding-top: 0 !important;
-                padding-bottom: 0 !important;
-                margin-top: 0 !important;
-                margin-bottom: 0 !important;
-                overflow: hidden !important;
-            }
-
-            .sidebar-hover-mode:hover div.hide-on-collapse,
-            .sidebar-pinned-mode:not(.sidebar-pinned-collapsed) div.hide-on-collapse,
-            html.sidebar-pinned-init .sidebar-hover-mode div.hide-on-collapse,
-            html.sidebar-pinned-init .sidebar-pinned-mode div.hide-on-collapse {
-                max-height: 3rem !important;
-                opacity: 1 !important;
-            }
-
-            /* Saat unpinned dan tidak dihover, tutup dropdown dengan transisi halus */
+            /* Saat unpinned/collapsed, tutup dropdown dengan mulus mengikuti tirai sidebar */
             :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .dropdown-content,
             :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .sub-dropdown-content {
                 max-height: 0 !important;
                 opacity: 0 !important;
+                transform: translateY(-4px) !important;
                 overflow: hidden !important;
-                transition: max-height 0.25s var(--sidebar-easing), opacity 0.2s ease !important;
+                transition: max-height 0.42s var(--sidebar-easing),
+                            opacity 0.26s ease,
+                            transform 0.34s var(--sidebar-easing) !important;
             }
 
-            /* --- Refinement Header Sidebar Mode Mini (Collapsed ~84px) --- */
-            .sidebar-header-bg {
-                transition: padding var(--sidebar-duration) var(--sidebar-easing);
-            }
-
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .sidebar-header-bg {
-                padding-left: 0.5rem !important;
-                padding-right: 0.5rem !important;
-                justify-content: center !important;
-            }
-
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .sidebar-header-bg > div:first-child {
-                width: 100% !important;
-                justify-content: center !important;
-                margin: 0 auto !important;
-            }
-
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .sidebar-header-bg .sidebar-logo-box {
-                margin: 0 auto !important;
-            }
-
+            /* Tombol Pin di Header */
             .sidebar-header-bg #pinSidebarBtn {
-                transition: opacity 0.2s var(--sidebar-easing),
-                            transform 0.2s var(--sidebar-easing),
-                            max-width var(--sidebar-duration) var(--sidebar-easing);
+                opacity: 0;
+                transform: scale(0.85);
+                pointer-events: none;
+                transition: opacity 0.22s ease,
+                            transform 0.3s var(--sidebar-easing),
+                            background-color 0.2s ease,
+                            border-color 0.2s ease;
             }
 
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .sidebar-header-bg #pinSidebarBtn {
-                opacity: 0 !important;
-                max-width: 0 !important;
-                padding: 0 !important;
-                margin: 0 !important;
-                pointer-events: none !important;
-                transform: scale(0.8) !important;
-                overflow: hidden !important;
+            .sidebar-hover-mode:hover .sidebar-header-bg #pinSidebarBtn,
+            .sidebar-pinned-mode:not(.sidebar-pinned-collapsed) .sidebar-header-bg #pinSidebarBtn,
+            html.sidebar-pinned-init .sidebar-hover-mode .sidebar-header-bg #pinSidebarBtn,
+            html.sidebar-pinned-init .sidebar-pinned-mode .sidebar-header-bg #pinSidebarBtn {
+                opacity: 1 !important;
+                transform: scale(1) !important;
+                pointer-events: auto !important;
+                transition: opacity 0.3s var(--sidebar-easing) 0.16s,
+                            transform 0.38s var(--sidebar-easing) 0.1s,
+                            background-color 0.2s ease,
+                            border-color 0.2s ease;
             }
 
-            /* --- Kotak Ikon Seragam (38px x 38px) dengan Pergerakan Halus --- */
+            /* --- Kotak Ikon Seragam (38px x 38px) tanpa pergeseran horizontal --- */
             .sidebar-icon-box {
                 width: 38px !important;
                 height: 38px !important;
@@ -350,61 +365,21 @@
                 max-width: 38px !important;
                 min-height: 38px !important;
                 max-height: 38px !important;
-                border-radius: 0.75rem !important; /* rounded-xl */
+                border-radius: 0.75rem !important;
                 flex-shrink: 0 !important;
                 display: flex !important;
                 align-items: center !important;
                 justify-content: center !important;
-                transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+                transition: transform 0.24s ease, background 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease;
             }
 
-            /* Transisi Padding Menu Item yang Mulus */
-            .sidebar-nav-container a,
-            .sidebar-nav-container .dropdown-btn {
-                transition: padding var(--sidebar-duration) var(--sidebar-easing),
-                            background-color 0.2s ease,
-                            border-color 0.2s ease,
-                            box-shadow 0.2s ease;
-            }
-
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .sidebar-nav-container {
-                padding-left: 0.5rem !important;
-                padding-right: 0.5rem !important;
-            }
-
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .sidebar-nav-container a,
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .sidebar-nav-container .dropdown-btn {
-                padding-left: 0 !important;
-                padding-right: 0 !important;
-                justify-content: center !important;
-                width: 100% !important;
-                margin: 0 auto !important;
+            /* Pill pembungkus nav memudar halus saat sidebar menyempit menjadi mode ikon mini */
+            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .sidebar-nav-link,
+            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .dropdown-btn {
                 background: transparent !important;
+                background-image: none !important;
                 border-color: transparent !important;
                 box-shadow: none !important;
-            }
-
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .sidebar-nav-container a > div:first-of-type,
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .sidebar-nav-container .dropdown-btn > div:first-of-type {
-                width: auto !important;
-                justify-content: center !important;
-                margin: 0 auto !important;
-            }
-
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .sidebar-icon-box {
-                width: 38px !important;
-                height: 38px !important;
-                min-width: 38px !important;
-                max-width: 38px !important;
-                min-height: 38px !important;
-                max-height: 38px !important;
-                margin: 0 auto !important;
-            }
-
-            /* Hilangkan margin space-x saat mode kuncup agar ikon tidak terdorong */
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) .hide-on-collapse {
-                margin-left: 0 !important;
-                margin-right: 0 !important;
             }
 
             /* Indikator kiri saat mode mini */
@@ -412,35 +387,6 @@
                 left: 0 !important;
                 width: 4px !important;
                 border-radius: 0 9999px 9999px 0 !important;
-            }
-
-            /* --- Refinement Footer Mode Mini yang Halus --- */
-            #sidebarApp > div:last-child {
-                transition: padding var(--sidebar-duration) var(--sidebar-easing);
-            }
-
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) #sidebarApp > div:last-child {
-                padding-left: 0.5rem !important;
-                padding-right: 0.5rem !important;
-            }
-
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) #sidebarApp > div:last-child > div:first-child,
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) #sidebarApp > div:last-child button {
-                padding-left: 0 !important;
-                padding-right: 0 !important;
-                justify-content: center !important;
-                width: 100% !important;
-                margin: 0 auto !important;
-            }
-
-            :is(.sidebar-hover-mode:not(:hover), .sidebar-pinned-mode.sidebar-pinned-collapsed) #sidebarApp > div:last-child .sidebar-icon-box {
-                width: 38px !important;
-                height: 38px !important;
-                min-width: 38px !important;
-                max-width: 38px !important;
-                min-height: 38px !important;
-                max-height: 38px !important;
-                margin: 0 auto !important;
             }
         }
 
@@ -602,14 +548,14 @@
     @endphp
 
     {{-- Sidebar Navigasi Utama --}}
-    <aside id="sidebarApp" class="sidebar-hover-mode bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 flex flex-col h-screen justify-between border-r border-slate-200/90 dark:border-slate-800 shrink-0 z-40 fixed md:relative -translate-x-full md:translate-x-0 shadow-2xl md:shadow-none select-none transition-colors duration-200">
+    <aside id="sidebarApp" class="sidebar-hover-mode bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 flex flex-col h-screen justify-between border-r border-slate-200/90 dark:border-slate-800 shrink-0 z-40 fixed md:relative -translate-x-full md:translate-x-0 shadow-2xl md:shadow-none select-none">
         
         {{-- Ambient top glow background --}}
         <div class="absolute top-0 left-0 right-0 h-48 bg-gradient-to-b from-sky-400/5 via-cyan-400/5 to-transparent dark:from-sky-500/10 dark:via-sky-500/5 dark:to-transparent pointer-events-none"></div>
 
-        <div class="flex flex-col h-full overflow-hidden relative z-10">
+        <div class="flex flex-col flex-1 min-h-0 overflow-hidden relative z-10">
             {{-- Header Sidebar & Logo Perusahaan --}}
-            <div class="sidebar-header-bg px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between bg-white/95 dark:bg-slate-900/90 backdrop-blur-md h-20 shrink-0 transition-colors duration-200">
+            <div class="sidebar-header-bg px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900 h-20 shrink-0">
                 <div class="z-10 flex items-center space-x-3 overflow-hidden min-w-0">
                     <div class="sidebar-logo-box relative flex items-center justify-center w-11 h-11 rounded-full bg-gradient-to-br from-white via-sky-50 to-cyan-50 dark:from-slate-800 dark:via-slate-800 dark:to-slate-900 p-1 shadow-sm dark:shadow-md dark:shadow-slate-950/40 border border-slate-200/90 dark:border-slate-700/80 dark:ring-1 dark:ring-slate-700 shrink-0 group transition-all overflow-hidden">
                         <img src="{{ asset('images/iconfav.png') }}"
@@ -973,12 +919,12 @@
         </div>
 
         {{-- Footer Sidebar: User / Station Status Widget & Tombol Keluar --}}
-        <div class="p-3 border-t border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md shrink-0 space-y-2 relative z-10 transition-colors duration-200">
+        <div class="sidebar-footer-panel p-3 border-t border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 space-y-2 relative z-10">
             {{-- Tombol Pemicu Logout --}}
             <button type="button"
                 onclick="openLogoutModal()"
                 title="Keluar dari Aplikasi"
-                class="w-full flex items-center space-x-3 px-2.5 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400/90 hover:text-rose-700 dark:hover:text-rose-200 hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-transparent hover:border-rose-200/80 dark:hover:border-rose-500/25 transition-all duration-200 group cursor-pointer">
+                class="sidebar-logout-btn w-full flex items-center space-x-3 px-2.5 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400/90 hover:text-rose-700 dark:hover:text-rose-200 hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-transparent hover:border-rose-200/80 dark:hover:border-rose-500/25 transition-colors duration-200 group cursor-pointer">
                 <div class="sidebar-icon-box w-[38px] h-[38px] rounded-xl bg-rose-50 text-rose-600 group-hover:bg-rose-100 border border-rose-200/80 dark:bg-rose-500/10 dark:text-rose-400 dark:group-hover:bg-rose-500/20 dark:group-hover:text-rose-200 dark:border-rose-500/20 flex items-center justify-center shrink-0 transition-all">
                     <i class="fa-solid fa-arrow-right-from-bracket text-sm text-center transition-transform group-hover:translate-x-1"></i>
                 </div>
@@ -1276,24 +1222,37 @@
                 sidebar.classList.remove("-translate-x-full");
                 sidebar.classList.add("translate-x-0");
                 backdrop.classList.remove("pointer-events-none", "opacity-0");
-                backdrop.classList.add("opacity-100");
+                backdrop.classList.add("opacity-100", "is-open");
             }
         }
 
-        function closeSidebarMobile() {
+        function closeSidebarMobile(immediate = false) {
             const sidebar = document.getElementById("sidebarApp");
             const backdrop = document.getElementById("sidebarBackdrop");
             if (sidebar && backdrop) {
+                if (immediate) {
+                    sidebar.classList.add("sidebar-no-transition");
+                    backdrop.classList.add("sidebar-no-transition");
+                }
                 sidebar.classList.remove("translate-x-0");
                 sidebar.classList.add("-translate-x-full");
-                backdrop.classList.remove("opacity-100");
+                backdrop.classList.remove("opacity-100", "is-open");
                 backdrop.classList.add("opacity-0", "pointer-events-none");
+                if (immediate) {
+                    void sidebar.offsetWidth;
+                    sidebar.classList.remove("sidebar-no-transition");
+                    backdrop.classList.remove("sidebar-no-transition");
+                }
             }
         }
 
-        function applySidebarMode(isPinned, isCollapsed) {
+        function applySidebarMode(isPinned, isCollapsed, immediate = false) {
             const sidebar = document.getElementById("sidebarApp");
             if (!sidebar) return;
+
+            if (immediate) {
+                sidebar.classList.add("sidebar-no-transition");
+            }
 
             if (isPinned) {
                 // Mode Pin Aktif: Matikan mode hover total!
@@ -1311,6 +1270,11 @@
                 sidebar.classList.remove("sidebar-pinned-mode", "sidebar-pinned-collapsed", "sidebar-pinned");
                 sidebar.classList.add("sidebar-hover-mode");
                 updatePinButtonState(false);
+            }
+
+            if (immediate) {
+                void sidebar.offsetWidth;
+                sidebar.classList.remove("sidebar-no-transition");
             }
         }
 
@@ -1371,10 +1335,10 @@
             updateHeaderClock();
             syncThemeIcon();
             closeNavbarProfileDropdown();
-            closeSidebarMobile();
+            closeSidebarMobile(true);
             closeLogoutModal();
 
-            // Sinkronisasi status sematan sidebar desktop
+            // Sinkronisasi status sematan sidebar desktop tanpa kilatan transisi saat pergantian halaman
             try {
                 const savedPinned = localStorage.getItem("umbulan_sidebar_pinned");
                 const savedCollapsed = localStorage.getItem("umbulan_sidebar_manual_collapsed");
@@ -1382,7 +1346,7 @@
                 if (sidebar) {
                     const isPinned = (savedPinned === "true" || (savedPinned === null && window.innerWidth >= 1024));
                     const isCollapsed = (savedCollapsed === "true");
-                    applySidebarMode(isPinned, isCollapsed);
+                    applySidebarMode(isPinned, isCollapsed, true);
                 }
             } catch (err) {}
             if (document.documentElement.classList.contains("sidebar-pinned-init")) {
