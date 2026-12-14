@@ -143,12 +143,12 @@ flowchart TD
         SMTP["SMTP Mailer\nVerifikasi & OTP Reset Sandi"]
     end
 
-    WebPortal <--> ServiceWorker
+    WebPortal --> ServiceWorker
     WebPortal --> WebRoutes
     WebRoutes --> MySQL
     WebRoutes --> QueueScheduler
-    QueueScheduler --> MySQL
     WebRoutes --> SMTP
+    QueueScheduler --> MySQL
 ```
 
 ### B. Arsitektur Subdomain Portal ([routes/web.php](routes/web.php) & [EnforcePortalSubdomain.php](app/Http/Middleware/EnforcePortalSubdomain.php))
@@ -174,10 +174,10 @@ Sistem memadukan otorisasi **Level Pengguna (`users.level` 1–3)** dengan **Rol
 
 ```mermaid
 flowchart TD
+    L1 --> L2 --> L3
     L1["Level 1: Admin & Eksekutif (BOD / GM)\nFull Control, Master Data, Approval Matrix"]
     L2["Level 2: Pengawas Menengah (Manager / Supervisor)\nMonitoring Staf & Otoritas Approve / Reject Berjenjang"]
     L3["Level 3: Staf Pelaksana, Operator & Pipeline\nKalender Jadwal & Pengajuan Cuti / CAR / MPR"]
-    L1 --> L2 --> L3
 ```
 
 * **Konfigurasi Mandiri per Modul:** Setiap role menyimpan konfigurasi JSON terpisah untuk `cuti`, `car`, dan `mpr` (`levels`: 1 atau 2 tahap beserta `approver_1_role_id` dan `approver_2_role_id`).
@@ -295,7 +295,7 @@ php vendor/phpunit/phpunit/phpunit
 > [!IMPORTANT]
 > Gunakan placeholder aman (`domain-anda.com`, `nama_database_anda`, `password_database_kuat`) saat mengatur server produksi dan jangan pernah men-commit berkas `.env` ke repositori publik.
 
-### 10.0. ⚡ Jalur Cepat: One-Click Auto-Deployer (`deploy.sh`)
+### 10.0 Jalur Cepat: One-Click Auto-Deployer (`deploy.sh`)
 
 Skrip [deploy.sh](deploy.sh) dirancang *idempotent* untuk deployment perdana maupun pembaruan kode rutin di Ubuntu/Debian VPS dan **aaPanel**:
 
@@ -320,7 +320,7 @@ flowchart LR
 ---
 
 <details>
-<summary><strong>🛠️ 10.1 – 10.12. Panduan Manual Step-by-Step Ubuntu 22.04 / 24.04 LTS + Nginx</strong></summary>
+<summary><strong> 10.1 – 10.12. Panduan Manual Step-by-Step Ubuntu 22.04 / 24.04 LTS + Nginx</strong></summary>
 
 1. **Firewall UFW & Paket Dasar:**
    ```bash
@@ -475,7 +475,7 @@ flowchart LR
 </details>
 
 <details>
-<summary><strong>📄 10.13. Lihat Kode Lengkap Skrip <code>deploy.sh</code></strong></summary>
+<summary><strong> 10.13. Lihat Kode Lengkap Skrip <code>deploy.sh</code></strong></summary>
 
 ```bash
 #!/usr/bin/env bash
