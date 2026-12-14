@@ -145,7 +145,6 @@ Route::middleware(['auth', 'prevent-back-history'])->group(function () {
             // Pengajuan Cuti
             Route::get('/cuti/ajukan', [PengajuanCutiController::class, 'create'])->name('cuti.create');
             Route::post('/cuti/store', [PengajuanCutiController::class, 'storeWeb'])->name('cuti.storeWeb');
-            Route::get('/cuti/{id}/pembungkus', [PengajuanCutiController::class, 'viewSuratCuti'])->name('cuti.viewSurat');
             Route::get('/cuti/{id}/cetak', [PengajuanCutiController::class, 'cetakSuratCuti'])->name('cuti.cetak');
             Route::get('/cuti/ambil-subcuti/{id}', [PengajuanCutiController::class, 'handleSubCuti'])->name('cuti.ambilSubCuti');
 
@@ -172,11 +171,6 @@ Route::middleware(['auth', 'prevent-back-history'])->group(function () {
             Route::post('/admin/role', [RoleController::class, 'store'])->name('admin.role.store');
             Route::put('/admin/role/{id}', [RoleController::class, 'update'])->name('admin.role.update');
             Route::delete('/admin/role/{id}', [RoleController::class, 'destroy'])->name('admin.role.destroy');
-
-            // Manajemen Jobdesk
-            Route::post('/admin/jobdesk', [RoleController::class, 'storeJobdesk'])->name('admin.jobdesk.store');
-            Route::put('/admin/jobdesk/{id}', [RoleController::class, 'updateJobdesk'])->name('admin.jobdesk.update');
-            Route::delete('/admin/jobdesk/{id}', [RoleController::class, 'destroyJobdesk'])->name('admin.jobdesk.destroy');
 
             // Jalur Utama Persetujuan Cuti
             Route::get('/admin/persetujuan/cuti', [PersetujuanCutiController::class, 'listAtasanView'])->name('admin.persetujuan.cuti');

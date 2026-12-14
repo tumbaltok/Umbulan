@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\User\Jobdesk;
 use App\Models\User\Role;
 use Illuminate\Http\Request;
 
@@ -14,9 +13,7 @@ class RoleController extends Controller
     {
         $daftarRole = Role::with(['parentRole'])->withCount('users')->get();
 
-        $daftarJobdesk = [];
-
-        return view('admin.daftar.roleindex', compact('daftarRole', 'daftarJobdesk'));
+        return view('admin.daftar.roleindex', compact('daftarRole'));
     }
 
     // Menyimpan data peran (role) baru

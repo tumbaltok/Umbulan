@@ -107,6 +107,9 @@ document.addEventListener('turbo:load', () => {
 // Event Turbo: Penarikan request gagal atau error
 document.addEventListener('turbo:fetch-request-error', () => {
     hidePageLoading();
+    if (!navigator.onLine) {
+        window.location.assign('/offline.html');
+    }
 });
 
 // Form submit via Turbo Drive

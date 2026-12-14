@@ -288,7 +288,7 @@ class AccountController extends Controller
             $user->update($updateData);
 
             if ($passwordChanged) {
-                app(SecurityTelemetryService::class)->revokeAllUserTokens($user, 'password_changed_web', $user->id);
+                app(SecurityTelemetryService::class)->revokeUserSessions($user, 'password_changed_web', $user->id);
             }
 
             // SINKRONISASI RUMAH METER (KHUSUS ROLE AREA (PIPELINE) & ADMIN ONLY)

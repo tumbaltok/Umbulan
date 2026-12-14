@@ -430,32 +430,6 @@ class PengajuanCutiController extends Controller
         ]);
     }
 
-    // Menampilkan halaman pratinjau surat cuti
-    public function viewSuratCuti(int $id)
-    {
-        $pengajuan = PengajuanCuti::with(['user'])->findOrFail($id);
-        $user = Auth::user();
-
-        if (!app(SecureFileService::class)->isUserAuthorizedForSubmission($user, $pengajuan, 'cuti')) {
-            app(SecurityTelemetryService::class)->record(
-                'idor_access_blocked',
-                'high',
-                "Percobaan akses pratinjau surat cuti ID {$pengajuan->id} ilegal oleh User ID {$user->id}.",
-                ['user_id' => $user->id, 'target_type' => PengajuanCuti::class, 'target_id' => $pengajuan->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
-            );
-            abort(403, 'Akses ditolak: Anda tidak memiliki hak untuk melihat surat cuti ini.');
-        }
-
-        if ($pengajuan->status_akhir !== 'approved') {
-            return redirect()->back()->with('error', 'Surat cuti belum dapat dilihat karena belum disetujui sepenuhnya.');
-        }
-
-        return view('cuti.pembungkus_pdf', [
-            'id' => $id,
-            'title' => 'Surat Cuti - ' . $pengajuan->user->name,
-        ]);
-    }
-
     // Menghasilkan dokumen PDF cetak surat cuti [C-04 FIX IDOR]
     public function cetakSuratCuti(int $id)
     {

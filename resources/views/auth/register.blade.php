@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Pendaftaran Akun Karyawan - PT.META</title>
-    <link rel="icon" type="image/png" href="{{ asset('images/iconfav.png') }}">
+    @include('partials.pwa-head')
     @vite(['resources/css/app.css'])
     <script>
         // Kunci Halaman Auth Selalu Light Mode & pastikan default adalah 'light' jika belum diset

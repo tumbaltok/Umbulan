@@ -431,14 +431,14 @@ class ForgotPasswordController extends Controller
             return redirect()->route('login');
         }
 
-        // Update password hash baru & cabut seluruh token API aktif
+        // Update password hash baru & putar ulang token sesi persisten
         $user->forceFill([
             'password' => Hash::make($request->password),
             'remember_token' => Str::random(60),
         ])->save();
 
         $telemetry = app(SecurityTelemetryService::class);
-        $telemetry->revokeAllUserTokens($user, 'password_reset_web', $user->id);
+        $telemetry->revokeUserSessions($user, 'password_reset_web', $user->id);
         $telemetry->record('password_reset', 'medium', "Kata sandi akun User ID {$user->id} diperbarui via pemulihan OTP.", [
             'request' => $request,
             'user_id' => $user->id,

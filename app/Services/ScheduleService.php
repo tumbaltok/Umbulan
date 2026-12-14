@@ -124,33 +124,6 @@ class ScheduleService
         return $this->calculateNormalSchedule($user, $evalDate);
     }
 
-    // Hitung jarak geolokasi dalam satuan meter menggunakan formula Haversine
-    public function calculateDistanceMeter(
-        float $userLat,
-        float $userLng,
-        float $stationLat,
-        float $stationLng
-    ): float {
-        $earthRadius = 6371000; // Radius rata-rata bumi dalam meter
-        $latFrom = deg2rad($userLat);
-        $lonFrom = deg2rad($userLng);
-        $latTo = deg2rad($stationLat);
-        $lonTo = deg2rad($stationLng);
-
-        $latDelta = $latTo - $latFrom;
-        $lonDelta = $lonTo - $lonFrom;
-
-        $angle = 2 * asin(
-            sqrt(
-                pow(sin($latDelta / 2), 2) +
-                cos($latFrom) * cos($latTo) *
-                pow(sin($lonDelta / 2), 2)
-            )
-        );
-
-        return round($angle * $earthRadius, 2);
-    }
-
     // Ambil waktu saat ini dengan zona waktu Asia/Jakarta
     private function now(): Carbon
     {
@@ -200,11 +173,6 @@ class ScheduleService
         return $this->getShiftRosterDetail($shiftType);
     }
 
-    private function calculateRosterByDate(User $user, Carbon $targetDate): array
-    {
-        return $this->calculateRosterByDateTime($user, $targetDate);
-    }
-
     // Hitung jadwal kerja Normal: Senin - Jumat (07:00 - 16:00), Sabtu & Minggu OFF
     private function calculateNormalSchedule(User $user, Carbon $evalDate): array
     {
@@ -227,12 +195,6 @@ class ScheduleService
             'scheduled_out' => null,
             'is_day_off' => true,
         ];
-    }
-
-    // Backward compatibility alias untuk calculateReguler5HariSchedule
-    private function calculateReguler5HariSchedule(User $user, Carbon $evalDate): array
-    {
-        return $this->calculateNormalSchedule($user, $evalDate);
     }
 
     // Ambil konfigurasi jam kerja berdasarkan jenis shift roster (pagi, malam, atau libur)

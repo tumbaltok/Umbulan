@@ -21,7 +21,7 @@ class EnsureAccountIsComplete
         if (!$user->isAccountComplete()) {
             $pesanDitolak = 'Akses Ditolak: Anda wajib melengkapi verifikasi email, tanda tangan digital (TTD), dan jadwal kerja sebelum dapat membuat pengajuan.';
 
-            if ($request->expectsJson() || $request->is('api/*')) {
+            if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
                     'message' => $pesanDitolak,

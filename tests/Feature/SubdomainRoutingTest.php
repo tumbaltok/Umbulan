@@ -86,15 +86,4 @@ class SubdomainRoutingTest extends TestCase
             ->assertStatus(302)
             ->assertRedirect(route('dashboard'));
     }
-
-    public function test_api_routes_are_not_redirected_by_subdomain_middleware(): void
-    {
-        $this->getJson('https://umbulan.site/api/master-data')
-            ->assertStatus(200)
-            ->assertJsonPath('status', 'success');
-
-        $this->getJson('https://karyawan.umbulan.site/api/master-data')
-            ->assertStatus(200)
-            ->assertJsonPath('status', 'success');
-    }
 }

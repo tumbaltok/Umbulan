@@ -12,12 +12,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
@@ -39,12 +36,6 @@ class AuthController extends Controller
             ->get();
 
         return view('auth.register', compact('daftarStasiun', 'daftarRole', 'daftarRumahMeter'));
-    }
-
-    // Menampilkan formulir pemulihan kata sandi
-    public function showForgotForm()
-    {
-        return view('auth.forgot');
     }
 
     // Memproses registrasi akun karyawan baru
@@ -269,148 +260,6 @@ class AuthController extends Controller
         return back()->withErrors([
             'email' => 'Kombinasi Email atau Password salah!',
         ])->withInput($request->only('email'));
-    }
-
-    // Mengirimkan kode OTP pemulihan kata sandi ke email pengguna (AJAX)
-    public function sendOtpMailWeb(Request $request)
-    {
-        $request->validate(['email' => 'required|email']);
-
-        // Rate limiting kirim OTP email
-        $throttleKey = 'send-otp-email:'.$request->ip();
-        if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Terlalu banyak permintaan OTP. Silakan tunggu beberapa menit.',
-            ], 429);
-        }
-        RateLimiter::hit($throttleKey, 300);
-
-        $user = User::where('email', $request->email)->first();
-
-        // Generate OTP 6 digit
-        $otp = random_int(100000, 999999);
-
-        if ($user) {
-            // Simpan hash OTP di sesi
-            session([
-                'reset_email' => $request->email,
-                'reset_otp_hash' => Hash::make($otp),
-                'reset_otp_expires' => now()->addMinutes(5),
-            ]);
-
-            try {
-                Mail::raw('Kode OTP Pemulihan Akun Anda: '.$otp, function ($message) use ($request) {
-                    $message->to($request->email)->subject('Kode OTP Lupa Password');
-                });
-                Log::info("OTP Reset Password berhasil dikirim ke email: {$request->email}");
-            } catch (\Exception $e) {
-                Log::error("Gagal mengirim email OTP ke {$request->email}: ".$e->getMessage());
-            }
-        }
-
-        // Respon seragam untuk mencegah enumerasi email
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Jika email Anda terdaftar dalam sistem, kami telah mengirimkan kode OTP ke email tersebut.',
-        ]);
-    }
-
-    // Alias fungsi pengiriman OTP email
-    public function sendOtpWeb(Request $request)
-    {
-        return $this->sendOtpMailWeb($request);
-    }
-
-    // Memverifikasi kode OTP email untuk alur reset kata sandi
-    public function verifyOtpMailWeb(Request $request)
-    {
-        $request->validate(['email' => 'required|email', 'otp' => 'required|numeric']);
-
-        // [L-02 FIX] Rate limiting percobaan verifikasi OTP email (maksimal 5 kali percobaan per menit)
-        $throttleKey = 'verify-otp-email:' . strtolower($request->input('email')) . '|' . $request->ip();
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            $seconds = RateLimiter::availableIn($throttleKey);
-            return response()->json([
-                'status'  => 'error',
-                'message' => "Terlalu banyak percobaan verifikasi OTP yang salah. Coba lagi dalam {$seconds} detik.",
-            ], 429);
-        }
-
-        $sessionOtpHash = session('reset_otp_hash');
-        $sessionEmail = session('reset_email');
-        $sessionExpires = session('reset_otp_expires');
-
-        if (! $sessionOtpHash || $sessionEmail !== $request->email || now()->greaterThan(Carbon::parse($sessionExpires))) {
-            return response()->json(['status' => 'error', 'message' => 'Kode OTP sudah kedaluwarsa atau tidak valid.'], 400);
-        }
-
-        if (! Hash::check($request->otp, $sessionOtpHash)) {
-            RateLimiter::hit($throttleKey, 60);
-            Log::warning("Gagal verifikasi OTP email untuk: {$request->email} dari IP: {$request->ip()}");
-            return response()->json(['status' => 'error', 'message' => 'Kode OTP salah.'], 400);
-        }
-
-        RateLimiter::clear($throttleKey);
-        $request->session()->regenerate();
-
-        session([
-            'otp_verified_for' => $request->email,
-            'otp_verified_expires' => now()->addMinutes(10),
-        ]);
-
-        return response()->json(['status' => 'success', 'message' => 'OTP Benar! Silakan masukkan kata sandi baru.']);
-    }
-
-    // Menyimpan kata sandi baru setelah OTP email terverifikasi
-    public function forgotWeb(Request $request)
-    {
-        $request->validate([
-            'email' => 'required|email',
-            'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
-        ]);
-
-        $verifiedEmail = session('otp_verified_for');
-        $verifiedExpires = session('otp_verified_expires');
-
-        if (! $verifiedEmail || $verifiedEmail !== $request->email || now()->greaterThan(Carbon::parse($verifiedExpires))) {
-            if ($request->expectsJson() || $request->ajax()) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Aksi tidak valid atau batas waktu verifikasi OTP telah habis.',
-                ], 422);
-            }
-
-            return redirect()->route('forgot')->withErrors([
-                'email' => 'Aksi tidak valid atau batas waktu verifikasi OTP telah habis.',
-            ]);
-        }
-
-        $user = User::where('email', $request->email)->first();
-        if ($user) {
-            $user->forceFill([
-                'password' => Hash::make($request->password),
-                'remember_token' => Str::random(60),
-            ])->save();
-            $telemetry = app(SecurityTelemetryService::class);
-            $telemetry->revokeAllUserTokens($user, 'legacy_password_reset_web', $user->id);
-            $telemetry->record('password_reset', 'medium', "Kata sandi berhasil di-reset untuk User ID {$user->id}.", [
-                'request' => $request,
-                'user_id' => $user->id,
-                'context' => ['email' => $request->email],
-            ]);
-        }
-
-        session()->forget(['reset_email', 'reset_otp_hash', 'reset_otp_expires', 'otp_verified_for', 'otp_verified_expires']);
-
-        if ($request->expectsJson() || $request->ajax()) {
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Kata sandi berhasil diperbarui. Silakan login.',
-            ]);
-        }
-
-        return redirect()->route('login')->with('success', 'Kata sandi berhasil diperbarui. Silakan login.');
     }
 
     // Menangani proses keluar (logout) dan pembersihan token sesi

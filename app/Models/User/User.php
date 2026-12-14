@@ -14,11 +14,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
-    use HasApiTokens, HasFactory, Notifiable, Auditable;
+    use HasFactory, Notifiable, Auditable;
 
     protected $fillable = [
         'nip',
@@ -54,7 +53,6 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'normal_work_days' => 'array',
             'roster_start_date' => 'date',
-            'jobdesk' => 'array',
         ];
     }
 
@@ -302,12 +300,6 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isLevel3(): bool
     {
         return (int)$this->level === 3;
-    }
-
-    // Relasi ke perangkat APK Native untuk Push Notification FCM
-    public function devices(): HasMany
-    {
-        return $this->hasMany(UserDevice::class, 'user_id');
     }
 
     // Evaluasi kelengkapan 3 syarat akun (Email, TTD, Jadwal)

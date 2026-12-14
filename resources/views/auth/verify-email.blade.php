@@ -6,10 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Verifikasi Alamat Email | PT META Adhya Tirta Umbulan</title>
 
-    {{-- Favicon Aplikasi --}}
-    <link rel="icon" type="image/png" href="{{ asset('images/iconfav.png') }}">
-    <link rel="shortcut icon" type="image/png" href="{{ asset('images/iconfav.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/iconfav.png') }}">
+    @include('partials.pwa-head')
 
     {{-- Konfigurasi Tailwind CSS Terkompilasi --}}
     @vite(['resources/css/app.css'])

@@ -140,8 +140,8 @@ if command -v npm >/dev/null 2>&1 && [ -f "$APP_DIR/package.json" ]; then
     npm run build
 fi
 
-# 12. Sistem Notifikasi Push Notification (FCM) via Queue Worker Laravel
-echo "🔔 [6/11] Notifikasi menggunakan Push Notification APK & Database Notifications..."
+# 12. Sistem Notifikasi Internal Web & Antrean Pekerjaan (Queue Worker Laravel)
+echo "🔔 [6/11] Notifikasi menggunakan Database Notifications Portal Web & Email..."
 
 # 13. Migrasi Database & Symlink Storage
 echo "🗄️ [7/11] Memeriksa koneksi database & menjalankan migrasi..."
@@ -208,8 +208,8 @@ echo ""
 echo "=================================================================="
 echo "  🎉 ONE-CLICK DEPLOYMENT SELESAI & SISTEM SIAP DIGUNAKAN!        "
 echo "=================================================================="
-echo "  🌐 Aplikasi Web          : ONLINE"
-echo "  🔔 Push Notification     : AKTIF (Database & FCM via Queue)"
+echo "  🌐 Aplikasi Web (PWA)    : ONLINE"
+echo "  🔔 Notifikasi Portal Web : AKTIF (Database & Queue Worker)"
 echo "  ⚙️ Queue Worker          : AKTIF (Background Service)"
 echo "  ⏰ Cron Job Scheduler    : AKTIF (Reset Saldo & Followup Notif)"
 echo "  🔗 Storage Symlink       : TERHUBUNG"

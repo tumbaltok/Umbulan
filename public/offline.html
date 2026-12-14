@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0284c7">
+    <title>Koneksi Terputus | PT META Adhya Tirta Umbulan</title>
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('theme') === 'dark') {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <style>
+        :root {
+            --bg-primary: #f8fafc;
+            --card-bg: #ffffff;
+            --card-border: #e2e8f0;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --accent: #0284c7;
+            --accent-hover: #0369a1;
+            --badge-bg: #e0f2fe;
+            --badge-text: #0369a1;
+            --btn-secondary-bg: #f1f5f9;
+            --btn-secondary-text: #334155;
+        }
+        html.dark {
+            --bg-primary: #020617;
+            --card-bg: #0f172a;
+            --card-border: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --badge-bg: rgba(14, 165, 233, 0.14);
+            --badge-text: #7dd3fc;
+            --btn-secondary-bg: #1e293b;
+            --btn-secondary-text: #e2e8f0;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            min-height: 100vh;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            line-height: 1.55;
+        }
+        .card {
+            width: 100%;
+            max-width: 460px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 1.5rem;
+            padding: 2rem;
+            box-shadow: 0 20px 45px -18px rgba(2, 132, 199, 0.18);
+            text-align: center;
+        }
+        .icon-wrap {
+            width: 76px;
+            height: 76px;
+            margin: 0 auto 1.25rem;
+            border-radius: 1.25rem;
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            box-shadow: 0 12px 24px -8px rgba(2, 132, 199, 0.45);
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.35rem 0.8rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            margin-bottom: 1rem;
+        }
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #f59e0b;
+        }
+        h1 {
+            font-size: 1.35rem;
+            font-weight: 800;
+            margin-bottom: 0.65rem;
+        }
+        p {
+            font-size: 0.92rem;
+            color: var(--text-secondary);
+            margin-bottom: 1.4rem;
+        }
+        .info-box {
+            text-align: left;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            background: var(--btn-secondary-bg);
+            border-radius: 0.9rem;
+            padding: 0.85rem 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            justify-content: center;
+        }
+        button {
+            border: 0;
+            border-radius: 0.85rem;
+            padding: 0.72rem 1.2rem;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.12s ease, opacity 0.15s ease;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        .btn-primary {
+            background: #0284c7;
+            color: #ffffff;
+            flex: 1 1 180px;
+        }
+        .btn-primary:hover {
+            background: #0369a1;
+        }
+        .btn-secondary {
+            background: var(--btn-secondary-bg);
+            color: var(--btn-secondary-text);
+            flex: 1 1 120px;
+        }
+        .status-note {
+            margin-top: 1.15rem;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <main class="card" role="main">
+        <div class="icon-wrap" aria-hidden="true">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="2" y1="2" x2="22" y2="22"></line>
+                <path d="M8.5 16.5a5 5 0 0 1 7 0"></path>
+                <path d="M2 8.82a15 15 0 0 1 4.17-2.65"></path>
+                <path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"></path>
+                <path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"></path>
+                <path d="M5 13a10 10 0 0 1 5.24-2.76"></path>
+                <line x1="12" y1="20" x2="12.01" y2="20"></line>
+            </svg>
+        </div>
+
+        <div class="badge">
+            <span class="dot" id="statusDot"></span>
+            <span id="statusText">Mode Offline</span>
+        </div>
+
+        <h1>Anda Sedang Tidak Terhubung ke Internet</h1>
+        <p>
+            Portal Karyawan <strong>PT META Adhya Tirta Umbulan</strong> membutuhkan koneksi aktif ke server untuk menjaga keaslian sesi, saldo cuti, serta proses persetujuan berjenjang.
+        </p>
+
+        <div class="info-box">
+            Pastikan Wi-Fi atau paket data Anda aktif kembali. Halaman ini akan mencoba menyambungkan ulang secara otomatis begitu jaringan tersedia.
+        </div>
+
+        <div class="actions">
+            <button type="button" class="btn-primary" id="retryBtn">Coba Muat Ulang</button>
+            <button type="button" class="btn-secondary" id="backBtn">Kembali</button>
+        </div>
+
+        <p class="status-note" id="connectionHint">Menunggu koneksi internet kembali stabil...</p>
+    </main>
+
+    <script>
+        (function () {
+            var retryBtn = document.getElementById('retryBtn');
+            var backBtn = document.getElementById('backBtn');
+            var statusDot = document.getElementById('statusDot');
+            var statusText = document.getElementById('statusText');
+            var hint = document.getElementById('connectionHint');
+
+            function reloadPortal() {
+                if (navigator.onLine) {
+                    window.location.replace('/dashboard');
+                } else {
+                    window.location.reload();
+                }
+            }
+
+            if (retryBtn) {
+                retryBtn.addEventListener('click', reloadPortal);
+            }
+            if (backBtn) {
+                backBtn.addEventListener('click', function () {
+                    if (window.history.length > 1) {
+                        window.history.back();
+                    } else {
+                        reloadPortal();
+                    }
+                });
+            }
+
+            window.addEventListener('online', function () {
+                if (statusDot) statusDot.style.background = '#10b981';
+                if (statusText) statusText.textContent = 'Terhubung Kembali';
+                if (hint) hint.textContent = 'Koneksi internet pulih. Memuat ulang portal...';
+                setTimeout(function () {
+                    window.location.replace('/dashboard');
+                }, 400);
+            });
+        })();
+    </script>
+</body>
+</html>

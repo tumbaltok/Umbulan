@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Portal Masuk Karyawan - PT Meta Adhya Tirta Umbulan</title>
-    <link rel="icon" type="image/png" href="{{ asset('images/iconfav.png') }}">
+    @include('partials.pwa-head')
     @vite(['resources/css/app.css'])
     <script>
         // Kunci Halaman Auth Selalu Light Mode & pastikan default adalah 'light' jika belum diset
@@ -279,9 +279,17 @@
                         <i class="fa-solid fa-circle-question text-sky-500 text-sm"></i>
                         <span>Butuh bantuan akses login?</span>
                     </div>
-                    <a href="mailto:it-helpdesk@umbulan.co.id?subject=Bantuan%20Akses%20Login%20ERP" class="text-xs font-semibold text-sky-700 hover:text-sky-800 border border-sky-200 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5">
-                        <i class="fa-solid fa-envelope text-sky-600 text-sm"></i> Kontak IT Helpdesk
-                    </a>
+                    <div class="flex items-center gap-2 flex-wrap justify-center sm:justify-end">
+                        <button type="button"
+                            data-pwa-install-btn
+                            class="hidden text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 px-3 py-1.5 rounded-xl transition-colors items-center gap-1.5 cursor-pointer shadow-2xs"
+                            title="Pasang Portal sebagai Aplikasi">
+                            <i class="fa-solid fa-download text-xs"></i> Pasang Aplikasi
+                        </button>
+                        <a href="mailto:it-helpdesk@umbulan.co.id?subject=Bantuan%20Akses%20Login%20ERP" class="text-xs font-semibold text-sky-700 hover:text-sky-800 border border-sky-200 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5">
+                            <i class="fa-solid fa-envelope text-sky-600 text-sm"></i> Kontak IT Helpdesk
+                        </a>
+                    </div>
                 </div>
             </div>
 

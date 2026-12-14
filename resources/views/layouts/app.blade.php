@@ -7,10 +7,7 @@
     <meta name="turbo-cache-control" content="no-cache">
     <title>@yield('title') | PT META Adhya Tirta Umbulan</title>
 
-    {{-- Favicon dan Ikon Aplikasi --}}
-    <link rel="icon" type="image/png" href="{{ asset('images/logo-circle.png') }}">
-    <link rel="shortcut icon" type="image/png" href="{{ asset('images/logo-circle.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/logo-circle.png') }}">
+    @include('partials.pwa-head')
     <script>
         (function() {
             @auth
@@ -577,7 +574,7 @@
 
             {{-- Wadah Logo Putih Elegan --}}
             <div class="relative w-16 h-16 rounded-2xl bg-white p-2 shadow-2xl shadow-cyan-500/30 border border-white/80 flex items-center justify-center animate-logo-breathe">
-                <img src="{{ asset('images/favicon.png') }}"
+                <img src="{{ asset('images/iconfav.png') }}"
                     alt="Logo Umbulan"
                     class="w-full h-full object-contain drop-shadow-sm">
             </div>
@@ -1019,6 +1016,15 @@
             </div>
 
             <div class="flex items-center space-x-2.5 sm:space-x-3 shrink-0">
+                {{-- TOMBOL INSTALL APLIKASI PWA (MUNCUL OTOMATIS SAAT BROWSER MENDUKUNG INSTALASI) --}}
+                <button type="button"
+                    data-pwa-install-btn
+                    class="hidden items-center gap-1.5 px-3 py-2 rounded-2xl bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/70 border border-sky-200 dark:border-sky-800 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
+                    title="Pasang Portal Karyawan sebagai Aplikasi">
+                    <i class="fa-solid fa-download text-xs"></i>
+                    <span class="hidden sm:inline">Pasang Aplikasi</span>
+                </button>
+
                 @auth
                 {{-- TOMBOL THEME SWITCHER DARK / LIGHT MODE ELEGAN --}}
                 <button type="button"

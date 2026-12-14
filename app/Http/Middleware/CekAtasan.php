@@ -30,7 +30,7 @@ class CekAtasan
                 "User ID {$user->id} ditolak mengakses area admin karena tidak memiliki role valid.",
                 ['request' => $request, 'user_id' => $user->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
             );
-            if ($request->expectsJson() || $request->is('api/*')) {
+            if ($request->expectsJson()) {
                 return response()->json(['message' => 'Akun Anda tidak memiliki role yang valid!'], 403);
             }
             return redirect()->route('dashboard')->with('error', 'Akun Anda tidak memiliki role yang valid!');
@@ -52,7 +52,7 @@ class CekAtasan
                 "Percobaan akses tidak sah ke area administrator oleh User ID {$user->id} (Level {$level}).",
                 ['request' => $request, 'user_id' => $user->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
             );
-            if ($request->expectsJson() || $request->is('api/*')) {
+            if ($request->expectsJson()) {
                 return response()->json(['message' => 'Anda tidak memiliki hak akses ke area administrator!'], 403);
             }
             return redirect()->route('dashboard')->with('error', 'Anda tidak memiliki hak akses ke halaman administrator!');
@@ -60,7 +60,7 @@ class CekAtasan
 
         // Level 2 = Monitoring / Read-Only (Kecuali untuk Rute Persetujuan)
         if ($level === 2 && in_array($request->method(), ['POST', 'PUT', 'PATCH', 'DELETE'])) {
-            $isApprovalRoute = $request->routeIs('admin.persetujuan.*') || $request->routeIs('api.approvals.*');
+            $isApprovalRoute = $request->routeIs('admin.persetujuan.*');
 
             if (! $isApprovalRoute) {
                 app(SecurityTelemetryService::class)->record(
@@ -69,7 +69,7 @@ class CekAtasan
                     "User Level 2 (ID {$user->id}) mencoba aksi tulis non-approval ({$request->method()}).",
                     ['request' => $request, 'user_id' => $user->id, 'status_code' => 403, 'soar_action' => 'blocked_403']
                 );
-                if ($request->expectsJson() || $request->is('api/*')) {
+                if ($request->expectsJson()) {
                     return response()->json(['message' => 'Akun Anda hanya memiliki akses Monitoring (Read-Only)!'], 403);
                 }
 

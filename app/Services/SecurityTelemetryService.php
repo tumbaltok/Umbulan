@@ -91,25 +91,23 @@ class SecurityTelemetryService
     }
 
     /**
-     * Mencabut seluruh token Sanctum aktif milik pengguna (mis. pasca reset/ganti password atau mutasi privilege).
+     * Mengganti remember_token aktif milik pengguna (mis. pasca reset/ganti password atau mutasi privilege)
+     * agar sesi persisten sebelumnya tidak lagi berlaku.
      */
-    public function revokeAllUserTokens(User $user, string $reason, ?int $actorId = null): int
+    public function revokeUserSessions(User $user, string $reason, ?int $actorId = null): void
     {
-        $revokedCount = $user->tokens()->count();
-        if ($revokedCount > 0) {
-            $user->tokens()->delete();
-        }
+        $user->forceFill([
+            'remember_token' => Str::random(60),
+        ])->saveQuietly();
 
-        $this->record('tokens_revoked', 'medium', "Seluruh token API ({$revokedCount}) milik User ID {$user->id} dicabut ({$reason}).", [
+        $this->record('session_tokens_rotated', 'medium', "Token sesi persisten milik User ID {$user->id} diputar ulang ({$reason}).", [
             'user_id' => $actorId ?? $user->id,
             'target_type' => User::class,
             'target_id' => $user->id,
-            'soar_action' => 'tokens_revoked',
-            'context' => ['reason' => $reason, 'revoked_count' => $revokedCount],
+            'soar_action' => 'session_tokens_rotated',
+            'context' => ['reason' => $reason],
             'notify_admins' => false,
         ]);
-
-        return $revokedCount;
     }
 
     /**

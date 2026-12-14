@@ -4,33 +4,23 @@ namespace App\Services;
 
 use App\Models\User\User;
 use App\Notifications\PengajuanNotification;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
 class PushNotificationService
 {
     /**
-     * Mengirim push notification ke seluruh perangkat APK Native user melalui FCM
-     * sekaligus menyimpan notifikasi ke database (In-App Notifications).
+     * Menyimpan notifikasi pengajuan/persetujuan ke database (In-App Notifications) untuk portal web.
      */
     public function sendToUser(User $recipient, string $title, string $body, array $data = []): array
     {
-        // 1. Simpan ke Database Notification Laravel (untuk list notifikasi pada APK / API)
         Notification::send($recipient, new PengajuanNotification($title, $body, $data));
 
-        // 2. Ambil seluruh token FCM perangkat Android / iOS milik penerima
-        $tokens = $recipient->devices()->pluck('fcm_token')->filter()->values()->toArray();
-        if (empty($tokens)) {
-            return [
-                'success' => true,
-                'delivered_push' => 0,
-                'message' => 'Notifikasi tersimpan di kotak masuk aplikasi (perangkat APK belum terdaftar).',
-            ];
-        }
-
-        return $this->dispatchFcmPayload($tokens, $title, $body, $data);
+        return [
+            'success' => true,
+            'delivered_push' => 0,
+            'channel' => 'database',
+            'message' => 'Notifikasi tersimpan di kotak masuk aplikasi web.',
+        ];
     }
 
     /**
@@ -119,54 +109,5 @@ class PushNotificationService
         }
 
         return "{$namaPemohon} mengirimkan pengajuan baru.";
-    }
-
-    /**
-     * Mengirim payload notifikasi ke Firebase Cloud Messaging (jika FCM dikonfigurasi).
-     */
-    protected function dispatchFcmPayload(array $tokens, string $title, string $body, array $data): array
-    {
-        $serverKey = config('services.fcm.server_key');
-        if (empty($serverKey)) {
-            Log::info("[PushNotificationService] Skip HTTP FCM karena FCM_SERVER_KEY belum diisi; tersimpan di DB notifications.", [
-                'tokens_count' => count($tokens),
-                'title' => $title,
-            ]);
-            return [
-                'success' => true,
-                'delivered_push' => 0,
-                'message' => 'Notifikasi tersimpan di database (FCM key belum dikonfigurasi).',
-            ];
-        }
-
-        try {
-            $response = Http::withHeaders([
-                'Authorization' => 'key=' . $serverKey,
-                'Content-Type' => 'application/json',
-            ])->timeout(8)->post('https://fcm.googleapis.com/fcm/send', [
-                'registration_ids' => $tokens,
-                'notification' => [
-                    'title' => $title,
-                    'body' => $body,
-                    'sound' => 'default',
-                ],
-                'data' => $data,
-                'priority' => 'high',
-            ]);
-
-            if ($response->successful()) {
-                return [
-                    'success' => true,
-                    'delivered_push' => count($tokens),
-                    'response' => $response->json(),
-                ];
-            }
-
-            Log::warning("[PushNotificationService] FCM HTTP {$response->status()}: " . $response->body());
-            return ['success' => false, 'message' => 'Gagal mengirim payload FCM.'];
-        } catch (\Throwable $e) {
-            Log::error("[PushNotificationService] Exception FCM: " . $e->getMessage());
-            return ['success' => false, 'message' => $e->getMessage()];
-        }
     }
 }

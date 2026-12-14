@@ -10,7 +10,7 @@ class EnforcePortalSubdomain
 {
     /**
      * Memastikan seluruh akses web ERP dilayani melalui subdomain portal (karyawan.umbulan.site).
-     * Mengalihkan host non-portal ke subdomain portal, sambil tetap aman di localhost dan rute API.
+     * Mengalihkan host non-portal ke subdomain portal, sambil tetap aman di localhost, aset PWA, dan health-check.
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -19,8 +19,8 @@ class EnforcePortalSubdomain
             return $next($request);
         }
 
-        // Abaikan rute API dan health-check agar tetap bisa diakses lintas host
-        if ($request->is('api/*') || $request->is('up')) {
+        // Abaikan aset PWA inti dan health-check agar selalu dapat diakses lintas host / saat fallback offline
+        if ($request->is('up', 'manifest.webmanifest', 'sw.js', 'offline.html')) {
             return $next($request);
         }
 

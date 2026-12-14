@@ -26,14 +26,16 @@ class SecurityHeadersMiddleware
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
         $response->headers->set('Cross-Origin-Opener-Policy', 'same-origin');
 
-        // CSP terkalibrasi agar pratinjau PDF (iframe SAMEORIGIN), Vite, FontAwesome, SweetAlert2, Mermaid & Leaflet tetap berjalan
+        // CSP terkalibrasi agar PWA (Service Worker & Manifest), pratinjau PDF (iframe SAMEORIGIN), Vite, FontAwesome, SweetAlert2, Mermaid & Leaflet tetap berjalan
         $csp = implode('; ', [
             "default-src 'self'",
             "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com",
             "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://cdn.jsdelivr.net https://unpkg.com",
             "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com",
             "img-src 'self' data: blob: https:",
-            "connect-src 'self' https://raw.githubusercontent.com https://date.nager.at",
+            "connect-src 'self' https://raw.githubusercontent.com https://date.nager.at https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com https://cdn.jsdelivr.net https://unpkg.com",
+            "worker-src 'self'",
+            "manifest-src 'self'",
             "frame-src 'self' blob:",
             "object-src 'self' blob:",
             "frame-ancestors 'self'",

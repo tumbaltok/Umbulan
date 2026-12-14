@@ -13,18 +13,18 @@
   <p>
     <img src="https://img.shields.io/badge/Laravel-13.x-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" alt="Laravel 13">
     <img src="https://img.shields.io/badge/PHP-%5E8.3-777BB4?style=for-the-badge&logo=php&logoColor=white" alt="PHP 8.3">
-    <img src="https://img.shields.io/badge/Flutter-Android%20%26%20iOS-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter Mobile">
+    <img src="https://img.shields.io/badge/PWA-Installable%20Web-0284C7?style=for-the-badge&logo=pwa&logoColor=white" alt="Progressive Web App">
     <img src="https://img.shields.io/badge/Tailwind_CSS-v4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS v4"><br>
     <img src="https://img.shields.io/badge/MySQL-8.0+-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL 8">
-    <img src="https://img.shields.io/badge/Firebase-FCM_Push-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" alt="Firebase FCM">
+    <img src="https://img.shields.io/badge/Service_Worker-Cache_%26_Offline-0EA5E9?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Service Worker">
   </p>
 
   <p>
     <a href="#2-arsitektur-sistem--pemisahan-domain">Arsitektur</a> &bull;
     <a href="#4-pengaturan-profil-verifikasi-email--3-kriteria-kelayakan-akun">Akses &amp; 3-Syarat</a> &bull;
     <a href="#5-modul-pengajuan-cuti-validasi-kuota--kalibrasi-hari-libur">Cuti &amp; Pengadaan</a> &bull;
-    <a href="#7-rest-api-sanctum-aplikasi-mobile-flutter--fcm">REST API &amp; Mobile</a> &bull;
-    <a href="#9-panduan-pengembangan-lokal-web--mobile-flutter">Setup Lokal</a> &bull;
+    <a href="#7-arsitektur-progressive-web-app-pwa--notifikasi-web">PWA &amp; Notifikasi Web</a> &bull;
+    <a href="#9-panduan-pengembangan-lokal-web-pwa">Setup Lokal</a> &bull;
     <a href="#10-panduan-deployment-server-produksi">Deploy Produksi</a>
   </p>
 
@@ -54,7 +54,7 @@
 ---
 
 > [!NOTE]
-> **Single Source of Truth:** Seluruh arsitektur, alur logika bisnis, REST API Sanctum, aplikasi Mobile Flutter (`mobile/`), dan panduan deployment pada dokumen ini disinkronkan langsung dengan implementasi kode terkini (**47/47 PHPUnit Tests, 2/2 Flutter Tests & Flutter Analyze Clean**).
+> **Single Source of Truth:** Seluruh arsitektur, alur logika bisnis, konfigurasi Progressive Web App (PWA), dan panduan deployment pada dokumen ini disinkronkan langsung dengan implementasi aplikasi web terkini.
 
 ### ✨ Ringkasan Kapabilitas Utama
 
@@ -75,8 +75,8 @@
       Pengajuan <strong>Cuti</strong>, <strong>CAR (Cash Advance)</strong>, dan <strong>MPR (Material Purchase)</strong> berjenjang dinamis per jabatan, proteksi anti-kolusi, tanda tangan digital Base64, dan cetak dokumen PDF A4 resmi via DomPDF.
     </td>
     <td width="50%" valign="top">
-      <strong>📱 Portal Subdomain, REST API &amp; FCM</strong><br>
-      Berjalan khusus pada subdomain portal karyawan (<code>karyawan.umbulan.site</code>), terpisah dari repositori landing publik, dilengkapi autentikasi Email OTP + Sanctum Bearer Token, aplikasi mobile Android/iOS, serta notifikasi *real-time* via Firebase Cloud Messaging (FCM).
+      <strong>📱 Portal Subdomain Web &amp; PWA</strong><br>
+      Berjalan khusus pada subdomain portal karyawan (<code>karyawan.umbulan.site</code>) sebagai Progressive Web App (PWA) yang dapat dipasang di desktop maupun perangkat mobile, dilengkapi Web App Manifest, Service Worker caching, fallback halaman offline, serta notifikasi database internal portal.
     </td>
   </tr>
 </table>
@@ -90,9 +90,9 @@
 - [4. Pengaturan Profil, Verifikasi Email & 3 Kriteria Kelayakan Akun](#4-pengaturan-profil-verifikasi-email--3-kriteria-kelayakan-akun)
 - [5. Modul Pengajuan Cuti, Validasi Kuota & Kalibrasi Hari Libur](#5-modul-pengajuan-cuti-validasi-kuota--kalibrasi-hari-libur)
 - [6. Modul CAR (Cash Advance) & MPR (Material Purchase)](#6-modul-car-cash-advance--mpr-material-purchase)
-- [7. REST API Sanctum, Aplikasi Mobile Flutter & FCM](#7-rest-api-sanctum-aplikasi-mobile-flutter--fcm)
+- [7. Arsitektur Progressive Web App (PWA) & Notifikasi Web](#7-arsitektur-progressive-web-app-pwa--notifikasi-web)
 - [8. Automasi Latar Belakang (Task Scheduler & Cron Jobs)](#8-automasi-latar-belakang-task-scheduler--cron-jobs)
-- [9. Panduan Pengembangan Lokal (Web & Mobile Flutter)](#9-panduan-pengembangan-lokal-web--mobile-flutter)
+- [9. Panduan Pengembangan Lokal (Web PWA)](#9-panduan-pengembangan-lokal-web-pwa)
 - [10. Panduan Deployment Server Produksi](#10-panduan-deployment-server-produksi)
 
 </details>
@@ -128,49 +128,43 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    subgraph Client ["Client & Presentation Layer"]
-        WebPortal["Portal Karyawan & Admin\nkaryawan.umbulan.site\nBlade + Tailwind v4"]
-        MobileApp["Aplikasi Mobile Flutter\nAndroid & iOS (mobile/)\nSanctum + Signature + FCM"]
+    subgraph Client ["Client & PWA Presentation Layer"]
+        WebPortal["Portal Karyawan & Admin (PWA)\nkaryawan.umbulan.site\nBlade + Tailwind v4 + Turbo Drive"]
+        ServiceWorker["Service Worker (public/sw.js)\nVite Asset Cache + Offline Fallback"]
     end
 
-    subgraph App ["Application & REST API Layer (Laravel 13 / PHP 8.3)"]
+    subgraph App ["Application Layer (Laravel 13 / PHP 8.3)"]
         WebRoutes["Web Routes & Portal Host Guard"]
-        SanctumAPI["Sanctum Bearer REST API (/api/*)"]
         QueueScheduler["Database Queue Worker & Cron Scheduler"]
     end
 
     subgraph Data ["Data & Messaging Layer"]
-        MySQL[("MySQL 8.0+ / MariaDB\nData Relasional & Audit Log")]
-        FCM["Firebase Cloud Messaging (FCM)\nPush Notification & Device Tokens"]
+        MySQL[("MySQL 8.0+ / MariaDB\nData Relasional, Audit Log & Notifikasi")]
         SMTP["SMTP Mailer\nVerifikasi & OTP Reset Sandi"]
     end
 
+    WebPortal <--> ServiceWorker
     WebPortal --> WebRoutes
-    MobileApp --> SanctumAPI
     WebRoutes --> MySQL
-    SanctumAPI --> MySQL
     WebRoutes --> QueueScheduler
-    SanctumAPI --> QueueScheduler
-    QueueScheduler --> FCM
+    QueueScheduler --> MySQL
     WebRoutes --> SMTP
-    SanctumAPI --> SMTP
 ```
 
 ### B. Arsitektur Subdomain Portal ([routes/web.php](routes/web.php) & [EnforcePortalSubdomain.php](app/Http/Middleware/EnforcePortalSubdomain.php))
 * **Portal Karyawan Khusus (`APP_PORTAL_DOMAIN=karyawan.umbulan.site`):** Repositori ini berfokus sepenuhnya pada sistem internal ERP (`karyawan.umbulan.site`). Rute `/` langsung mengarahkan ke `/login` atau `/dashboard`. Halaman profil/portofolio perusahaan publik dipisahkan ke repositori tersendiri ([Portfolio-META](https://github.com/tumbaltok/Portfolio-META)) yang di-host di Vercel (`umbulan.site`).
-* **Guard Host Subdomain (`PORTAL_SUBDOMAIN_MODE=auto`):** Middleware `EnforcePortalSubdomain` otomatis mengalihkan permintaan web yang masih masuk melalui domain non-portal (`umbulan.site` / `www.umbulan.site`, atau host lain saat mode `strict`) langsung ke `karyawan.umbulan.site`, tanpa memengaruhi `localhost` lokal maupun endpoint `/api/*`.
+* **Guard Host Subdomain (`PORTAL_SUBDOMAIN_MODE=auto`):** Middleware `EnforcePortalSubdomain` otomatis mengalihkan permintaan web yang masih masuk melalui domain non-portal (`umbulan.site` / `www.umbulan.site`, atau host lain saat mode `strict`) langsung ke `karyawan.umbulan.site`, tanpa memengaruhi `localhost` lokal maupun aset PWA inti (`manifest.webmanifest`, `sw.js`, `offline.html`).
 
 ### C. Stack Teknologi & Pustaka Inti
 
 | Komponen / Pustaka | Versi | Peran & Lokasi Implementasi |
 | :--- | :---: | :--- |
-| **PHP & Laravel** | `^8.3` / `^13.8` | Core MVC, REST API, Eloquent ORM, Queue, Scheduler ([composer.json](composer.json)). |
-| **Laravel Sanctum** | `^4.0` | Token API berbasis Bearer untuk aplikasi Flutter ([routes/api.php](routes/api.php)). |
+| **PHP & Laravel** | `^8.3` / `^13.8` | Core MVC Web App, Eloquent ORM, Queue, Scheduler ([composer.json](composer.json)). |
+| **Progressive Web App (PWA)** | W3C Spec | Web App Manifest ([manifest.webmanifest](public/manifest.webmanifest)), ikon multi-ukuran ([public/icons/](public/icons/)), Service Worker ([sw.js](public/sw.js)), & halaman offline ([offline.html](public/offline.html)). |
 | **Barryvdh DomPDF** | `^3.1 / ^4.0` | Generator PDF resmi A4 untuk Cuti, CAR, dan MPR dengan TTD digital inline. |
 | **PHP GD Extension** | Bawaan PHP | Penghapusan latar belakang transparan berkas Tanda Tangan Digital ([AccountController.php](app/Http/Controllers/User/AccountController.php)). |
-| **Tailwind CSS v4** | `^4.0` | Styling antarmuka Web via `@tailwindcss/vite` dengan Dark/Light Mode adaptif. |
-| **Flutter SDK** | `^3.14.0` | Aplikasi mobile [mobile/](mobile/) (`dio`, `provider`, `shared_preferences`, `signature`, `file_picker`, `firebase_messaging`, `flutter_local_notifications`). |
-| **Push & Holiday Service** | Internal | `PushNotificationService` (In-App + FCM) & `HolidayService` (sinkronisasi SKB 3 Menteri). |
+| **Tailwind CSS v4 & Turbo** | `^4.0` | Styling antarmuka Web & navigasi cepat SPA-like via Vite dengan Dark/Light Mode adaptif. |
+| **Notification & Holiday Service** | Internal | `PushNotificationService` (Database Inbox Web) & `HolidayService` (sinkronisasi SKB 3 Menteri). |
 
 ---
 
@@ -232,26 +226,17 @@ flowchart LR
 
 ---
 
-## 7. REST API Sanctum, Aplikasi Mobile Flutter & FCM
+## 7. Arsitektur Progressive Web App (PWA) & Notifikasi Web
 
-Seluruh komunikasi antara aplikasi Flutter Android/iOS ([mobile/](mobile/)) dan server menggunakan endpoint REST API berikut ([routes/api.php](routes/api.php)):
+Portal Web dikonfigurasikan sebagai **Progressive Web App (PWA)** agar dapat diinstal langsung dari peramban desktop (Chrome/Edge) maupun ponsel (Android/iOS) tanpa aplikasi mobile terpisah:
 
-<details>
-<summary><strong>📡 Daftar Endpoint REST API (<code>/api/*</code>)</strong></summary>
-
-| Kategori | Method | Endpoint | Auth / Guard | Fungsi |
-| :--- | :---: | :--- | :---: | :--- |
-| **Auth & Akun** | `POST` | `/api/login`, `/api/register` | Publik | Login Sanctum (plus simpan `fcm_token`) & registrasi |
-| **Master & OTP** | `GET` / `POST` | `/api/master-data`, `/api/forgot-password/*` | Publik | Daftar role/stasiun & reset sandi OTP email |
-| **Sesi & Profil** | `GET` / `POST` | `/api/me`, `/api/logout`, `/api/email/*` | `auth:sanctum` | Profil + 3-kriteria status, verifikasi email OTP, cabut token |
-| **Dashboard** | `GET` | `/api/dashboard`, `/api/calendar` | `auth:sanctum` | Ringkasan jadwal hari ini, kuota cuti, kalender kerja & histori |
-| **Kesiapan Akun** | `PUT` / `POST` | `/api/user/schedule`, `/api/user/signature` | `auth:sanctum` | Pengaturan jadwal kerja & unggah tanda tangan digital |
-| **Pengajuan** | `GET` / `POST` | `/api/cuti`, `/api/car`, `/api/mpr` | `auth:sanctum` + `account.complete` | Daftar & pengajuan transaksi (wajib 3 kriteria akun) |
-| **Notifikasi FCM** | `POST` / `GET` | `/api/devices/fcm-token`, `/api/notifications/*` | `auth:sanctum` | Registrasi token perangkat FCM & kotak masuk notifikasi |
-
-</details>
-
-* **In-App + FCM Push ([PushNotificationService.php](app/Services/PushNotificationService.php)):** Notifikasi pengajuan baru, tindak lanjut (`follow_up`), dan keputusan approval disimpan ke tabel `notifications` dan dikirimkan via `SendPushNotification` ke seluruh token perangkat pengguna pada `user_devices`.
+* **Manifest & Ikon ([public/manifest.webmanifest](public/manifest.webmanifest)):** Menggunakan mode `display: "standalone"`, tema warna adaptif (`#0284c7`), pintasan modul cepat (`Dashboard`, `Ajukan Cuti`, `Ajukan CAR`, `Ajukan MPR`), serta ikon multi-ukuran (`192x192`, `512x512`, `maskable`, dan `apple-touch-icon` 180x180).
+* **Service Worker & Strategi Cache ([public/sw.js](public/sw.js)):**
+  * **Network-First + Fallback Offline (Navigasi HTML):** Halaman HTML terautentikasi selalu diambil segar dari server untuk menjaga keaslian sesi dan token CSRF, lalu menampilkan [public/offline.html](public/offline.html) apabila koneksi terputus.
+  * **Cache-First (Asset Vite `/build/*`):** Seluruh bundle CSS, JS, dan font lokal yang sudah di-hash disinkronkan otomatis saat `npm run build` melalui plugin Vite di [vite.config.js](vite.config.js).
+  * **Stale-While-Revalidate:** Digunakan untuk ikon/gambar publik aplikasi serta CDN UI terizinkan (FontAwesome, Plus Jakarta Sans, SweetAlert2, Mermaid, Leaflet).
+  * **Network-Only (Bypass Penuh):** Mutasi `POST`/`PUT`/`DELETE`, autentikasi, lampiran privat IDOR (`/attachments/*`), berkas `/storage/*`, cetak PDF DomPDF, dan ekspor CSV tidak pernah disimpan di Cache Storage.
+* **Notifikasi Web Internal ([PushNotificationService.php](app/Services/PushNotificationService.php)):** Notifikasi pengajuan baru, tindak lanjut (`follow_up`), dan keputusan persetujuan disimpan ke tabel `notifications` melalui job `SendPushNotification`.
 
 ---
 
@@ -264,11 +249,11 @@ Dikonfigurasi deklaratif di [routes/console.php](routes/console.php) dan dipicu 
 | `saldo:reset-haid` | Tgl 1 tiap bulan, `00:00` | Mengatur ulang kuota Cuti Haid bulanan menjadi 2 hari bagi karyawan perempuan aktif. |
 | `saldo:reset-tahunan` | Tgl 1 Januari, `00:00` | Menginisialisasi kuota 12 hari kerja Cuti Tahunan (`CT`) untuk tahun baru. |
 | `holiday:sync` | 1 Jan `00:05` & Tgl 1 `01:00` | Menyinkronkan daftar hari libur nasional & cuti bersama SKB 3 Menteri. |
-| `pengajuan:followup-notif` | Setiap `10 menit` | Mengirim pengingat In-App & FCM Push atas pengajuan pending pada jam kerja aktif atasan. |
+| `pengajuan:followup-notif` | Setiap `10 menit` | Mengirim pengingat internal database atas pengajuan pending pada jam kerja aktif atasan. |
 
 ---
 
-## 9. Panduan Pengembangan Lokal (Web & Mobile Flutter)
+## 9. Panduan Pengembangan Lokal (Web PWA)
 
 ### A. Backend & Web Portal (Laravel)
 
@@ -300,18 +285,7 @@ php artisan queue:listen
 
 Jalankan seluruh pengujian backend:
 ```bash
-php artisan test
-```
-
-### B. Aplikasi Mobile Flutter ([mobile/](mobile/))
-
-```bash
-cd mobile
-flutter pub get
-flutter analyze
-flutter test
-flutter run                                    # Debug ke Emulator / HP USB
-flutter build apk --release --split-per-abi    # APK produksi per arsitektur CPU
+php vendor/phpunit/phpunit/phpunit
 ```
 
 ---
@@ -319,7 +293,7 @@ flutter build apk --release --split-per-abi    # APK produksi per arsitektur CPU
 ## 10. Panduan Deployment Server Produksi
 
 > [!IMPORTANT]
-> Gunakan placeholder aman (`domain-anda.com`, `nama_database_anda`, `password_database_kuat`) saat mengatur server produksi dan jangan pernah men-commit berkas `.env` maupun kunci Service Account Firebase (`storage/app/firebase-*.json`) ke repositori publik.
+> Gunakan placeholder aman (`domain-anda.com`, `nama_database_anda`, `password_database_kuat`) saat mengatur server produksi dan jangan pernah men-commit berkas `.env` ke repositori publik.
 
 ### 10.0. ⚡ Jalur Cepat: One-Click Auto-Deployer (`deploy.sh`)
 
@@ -402,10 +376,6 @@ flowchart LR
    MAIL_PASSWORD=password_smtp_anda
    MAIL_FROM_ADDRESS="no-reply@domain-anda.com"
    MAIL_FROM_NAME="${APP_NAME}"
-
-   FCM_PROJECT_ID=id-project-firebase-anda
-   FCM_CREDENTIALS=/var/www/umbulan/storage/app/firebase-service-account.json
-   FCM_SERVER_KEY=
    ```
    ```bash
    composer install --no-dev --optimize-autoloader --no-interaction
@@ -459,6 +429,17 @@ flowchart LR
 
        location / {
            try_files $uri $uri/ /index.php?$query_string;
+       }
+
+       location = /sw.js {
+           add_header Cache-Control "no-cache, no-store, must-revalidate";
+           try_files $uri =404;
+       }
+
+       location = /manifest.webmanifest {
+           default_type application/manifest+json;
+           add_header Cache-Control "no-cache, no-store, must-revalidate";
+           try_files $uri =404;
        }
 
        location ~* \.(jpg|jpeg|png|gif|ico|css|js|woff|woff2|ttf|svg|webp)$ {
@@ -610,7 +591,7 @@ if command -v npm >/dev/null 2>&1 && [ -f "$APP_DIR/package.json" ]; then
     npm run build
 fi
 
-echo "🔔 [6/11] Notifikasi menggunakan Push Notification APK & Database Notifications..."
+echo "🔔 [6/11] Notifikasi menggunakan Database Notifications Portal Web & Email..."
 
 echo "🗄️ [7/11] Memeriksa koneksi database & menjalankan migrasi..."
 if $PHP_BIN artisan migrate:status >/dev/null 2>&1; then
@@ -677,7 +658,7 @@ echo "=================================================================="
 - [ ] **Subdomain Routing & SSL:** `https://karyawan.domain-anda.com` mengarah ke portal karyawan (`/login` atau `/dashboard`) dengan SSL valid, sementara domain utama (`https://domain-anda.com`) terpisah di Vercel ([Portfolio-META](https://github.com/tumbaltok/Portfolio-META)).
 - [ ] **Email OTP & 3-Syarat Kelayakan:** Registrasi dan OTP email terkirim normal; pengguna baru berhasil mengisi verifikasi email, tanda tangan digital, dan jadwal kerja.
 - [ ] **Pengajuan Cuti, CAR & MPR:** Kalender jadwal kerja termuat normal beserta hari libur SKB 3 Menteri; pengajuan, approval berjenjang, dan cetak PDF A4 berjalan lancar.
-- [ ] **Mobile Flutter & FCM:** API `/api/login`, `/api/dashboard`, `/api/cuti`, `/api/car`, `/api/mpr`, dan notifikasi push FCM diterima di perangkat Android/iOS melalui queue worker.
+- [ ] **Progressive Web App (PWA):** `https://karyawan.domain-anda.com/manifest.webmanifest` dan `/sw.js` dapat diakses dengan HTTPS valid, aplikasi dapat diinstal dari browser (*Add to Home Screen / Install App*), dan fallback `/offline.html` muncul saat koneksi terputus.
 - [ ] **Audit Log Produksi:**
   ```bash
   tail -n 50 /var/www/umbulan/storage/logs/laravel-$(date +%Y-%m-%d).log

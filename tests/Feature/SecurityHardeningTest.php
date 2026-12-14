@@ -143,26 +143,7 @@ class SecurityHardeningTest extends TestCase
         ]);
     }
 
-    public function test_employee_cannot_bypass_schedule_lock_via_api_route(): void
-    {
-        $token = $this->staffUser->createToken('test-device')->plainTextToken;
-
-        $response = $this->withHeader('Authorization', 'Bearer ' . $token)
-            ->putJson(route('api.user.schedule'), [
-                'schedule_type' => 'roster',
-                'current_shift_choice' => 'libur',
-            ]);
-
-        $response->assertStatus(403);
-        $this->assertEquals('normal', $this->staffUser->fresh()->schedule_type);
-
-        $this->assertDatabaseHas('security_events', [
-            'event_type' => 'schedule_lock_bypass_attempt',
-            'user_id' => $this->staffUser->id,
-        ]);
-    }
-
-    public function test_admin_can_still_update_schedule_via_web_and_api(): void
+    public function test_admin_can_still_update_schedule_via_web(): void
     {
         $response = $this->actingAs($this->adminUser)
             ->post(route('user.schedule.update'), [
@@ -258,13 +239,9 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString("'@SUM(1+1)*cmd", $csv);
     }
 
-    public function test_sanctum_expiration_is_configured_and_password_change_revokes_tokens(): void
+    public function test_password_change_rotates_remember_token_and_logs_telemetry(): void
     {
-        $this->assertNotNull(config('sanctum.expiration'));
-        $this->assertGreaterThan(0, (int) config('sanctum.expiration'));
-
-        $this->staffUser->createToken('mobile-old');
-        $this->assertEquals(1, $this->staffUser->tokens()->count());
+        $this->staffUser->forceFill(['remember_token' => 'old-remember-token-value'])->saveQuietly();
 
         $response = $this->actingAs($this->staffUser)
             ->put(route('account.update'), [
@@ -276,7 +253,11 @@ class SecurityHardeningTest extends TestCase
             ]);
 
         $response->assertSessionHas('success');
-        $this->assertEquals(0, $this->staffUser->fresh()->tokens()->count());
+        $this->assertNotEquals('old-remember-token-value', $this->staffUser->fresh()->remember_token);
+        $this->assertDatabaseHas('security_events', [
+            'event_type' => 'session_tokens_rotated',
+            'user_id' => $this->staffUser->id,
+        ]);
     }
 
     public function test_security_headers_are_applied_to_web_and_auth_responses(): void

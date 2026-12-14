@@ -1,0 +1,96 @@
+{
+  "id": "/",
+  "name": "Portal Karyawan - PT META Adhya Tirta Umbulan",
+  "short_name": "META Umbulan",
+  "description": "Portal Web Aplikasi Pengajuan Cuti, CAR, MPR, Jadwal Kerja, dan Manajemen Persetujuan PT META Adhya Tirta Umbulan.",
+  "lang": "id-ID",
+  "dir": "ltr",
+  "start_url": "/dashboard?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "theme_color": "#0284c7",
+  "background_color": "#f8fafc",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Dashboard Karyawan",
+      "short_name": "Dashboard",
+      "description": "Buka ringkasan jadwal kerja dan saldo cuti",
+      "url": "/dashboard",
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Ajukan Cuti / Izin",
+      "short_name": "Ajukan Cuti",
+      "description": "Buat pengajuan cuti atau izin kerja",
+      "url": "/cuti/ajukan",
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Ajukan CAR",
+      "short_name": "Ajukan CAR",
+      "description": "Buat formulir Cash Advance Request",
+      "url": "/car/ajukan",
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Ajukan MPR",
+      "short_name": "Ajukan MPR",
+      "description": "Buat Material Purchase Requisition",
+      "url": "/mpr/ajukan",
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Cuti\JenisCuti;
 use App\Models\Cuti\SaldoCuti;
-use App\Models\User\Jobdesk;
 use App\Models\User\Role;
 use App\Models\User\Station;
 use App\Models\User\User;
@@ -112,9 +111,8 @@ class KaryawanController extends Controller
         // Ambil data pendukung stasiun kerja (hanya kantor & stasiun operasional, rumah meter dikecualikan)
         $daftarStasiun = Station::where('type', '!=', 'rumah_meter')->orderBy('type', 'asc')->orderBy('name', 'asc')->get();
         $daftarRumahMeter = Station::where('type', 'rumah_meter')->orderBy('kode_stasiun', 'asc')->get();
-        $daftarJobdesk = collect();
 
-        return view('admin.daftar.karyawanindex', compact('daftarKaryawan', 'daftarStasiun', 'daftarJobdesk', 'daftarRole', 'daftarRumahMeter'));
+        return view('admin.daftar.karyawanindex', compact('daftarKaryawan', 'daftarStasiun', 'daftarRole', 'daftarRumahMeter'));
     }
 
     // Mengambil rincian data profil dan status kerja karyawan via JSON
@@ -282,11 +280,11 @@ class KaryawanController extends Controller
                     'user_id' => $currentUser->id,
                     'target_type' => User::class,
                     'target_id' => $karyawan->id,
-                    'soar_action' => 'privilege_changed_tokens_revoked',
+                    'soar_action' => 'privilege_changed_session_rotated',
                     'context' => ['old_level' => $oldLevel, 'new_level' => (int) $request->level],
                 ]
             );
-            $telemetry->revokeAllUserTokens($karyawan, 'privilege_level_changed', $currentUser->id);
+            $telemetry->revokeUserSessions($karyawan, 'privilege_level_changed', $currentUser->id);
         }
 
         // Sinkronisasi Rumah Meter jika karyawan memegang role AREA (PIPELINE)
