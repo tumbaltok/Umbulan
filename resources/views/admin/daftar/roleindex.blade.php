@@ -7,14 +7,23 @@
     .mermaid-container {
         background: #f8fafc;
         border-radius: 1rem;
-        padding: 1.5rem;
+        padding: 1rem;
         width: 100%;
-        overflow-x: auto;
-        min-height: 220px;
+        overflow: hidden;
+        position: relative;
+        height: 550px;
+        cursor: grab;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+    .mermaid-container:active {
+        cursor: grabbing;
     }
     #mermaidDiagram svg {
         max-width: 100% !important;
         height: auto !important;
+        max-height: 100% !important;
     }
 
     /* ==========================================================================
@@ -139,21 +148,32 @@
     {{-- TAB 1: SKEMA POHON HIRARKI --}}
     <div id="tab-hierarchy" class="tab-content space-y-6">
         {{-- DIAGRAM VISUAL POHON ORGANISASI JABATAN --}}
-        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/60 shadow-sm p-6 space-y-4 transition-colors">
-            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700/60 shadow-sm p-6 space-y-6 transition-colors">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-100 dark:border-slate-700 pb-4">
                 <div>
                     <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                         <i class="fa-solid fa-sitemap text-indigo-600 dark:text-indigo-400"></i> Visualisasi Skema Struktur Organisasi
                     </h3>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Diagram hirarki struktur komando yang dirender otomatis dari relasi atasan langsung di database.</p>
                 </div>
-                <button type="button" onclick="renderMermaidDiagram()" class="px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-200 rounded-xl text-xs font-bold transition-colors cursor-pointer">
-                    <i class="fa-solid fa-arrows-rotate mr-1"></i> Refresh Diagram
-                </button>
+
+                {{-- TOMBOL ZOOM CONTROL --}}
+                <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <button type="button" id="btnRoleZoomIn" title="Zoom In (+)" class="w-8 h-8 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-bold transition-all shadow-xs flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-magnifying-glass-plus text-sm"></i>
+                    </button>
+                    <button type="button" id="btnRoleZoomOut" title="Zoom Out (-)" class="w-8 h-8 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-bold transition-all shadow-xs flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-magnifying-glass-minus text-sm"></i>
+                    </button>
+                    <div class="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1"></div>
+                    <button type="button" onclick="renderMermaidDiagram()" class="px-3 h-8 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer">
+                        <i class="fa-solid fa-arrows-rotate"></i> Reload
+                    </button>
+                </div>
             </div>
 
-            <div class="mermaid-container flex justify-center py-4 bg-slate-50 dark:bg-slate-900 rounded-2xl">
-                <div id="mermaidDiagram" class="w-full flex justify-center min-h-[180px]"></div>
+            <div id="roleMermaidParent" class="mermaid-container flex justify-center items-center bg-slate-50 dark:bg-slate-900 rounded-2xl">
+                <div id="mermaidDiagram" class="w-full flex justify-center transition-transform origin-center"></div>
             </div>
         </div>
     </div>
@@ -558,6 +578,7 @@
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4.5.1/dist/panzoom.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <script>
@@ -612,7 +633,12 @@
                 window.mermaid.initialize({
                     startOnLoad: false,
                     theme: 'default',
-                    securityLevel: 'strict'
+                    securityLevel: 'strict',
+                    flowchart: {
+                        useMaxWidth: true,
+                        htmlLabels: true,
+                        curve: 'basis'
+                    }
                 });
                 window.__mermaidInitialized = true;
             }
@@ -629,7 +655,12 @@
                     window.mermaid.initialize({
                         startOnLoad: false,
                         theme: 'default',
-                        securityLevel: 'strict'
+                        securityLevel: 'strict',
+                        flowchart: {
+                            useMaxWidth: true,
+                            htmlLabels: true,
+                            curve: 'basis'
+                        }
                     });
                     window.__mermaidInitialized = true;
                 }
@@ -642,7 +673,7 @@
                     diagramContainer.innerHTML = `
                         <div class="text-center py-6 text-rose-500 text-xs font-semibold">
                             <i class="fa-solid fa-triangle-exclamation text-2xl mb-2 block"></i>
-                            Gagal memuat pustaka diagram. Periksa koneksi internet lalu klik tombol "Refresh Diagram".
+                            Gagal memuat pustaka diagram. Periksa koneksi internet lalu klik tombol "Reload".
                         </div>
                     `;
                 }
@@ -651,6 +682,47 @@
     }
 
     var renderCounter = 0;
+    var rolePanzoomInstance = null;
+
+    function initRolePanzoom() {
+        const elem = document.getElementById('mermaidDiagram');
+        const parent = document.getElementById('roleMermaidParent');
+        if (!elem || !parent) return;
+
+        if (typeof window.Panzoom === 'undefined') {
+            setTimeout(initRolePanzoom, 60);
+            return;
+        }
+
+        if (rolePanzoomInstance) {
+            rolePanzoomInstance.destroy();
+        }
+
+        rolePanzoomInstance = Panzoom(elem, {
+            maxScale: 3,
+            minScale: 0.1,
+            startScale: 0.9,
+            canvas: true
+        });
+
+        setTimeout(() => {
+            rolePanzoomInstance.pan(0, 0);
+        }, 50);
+
+        if (parent.__pzWheelHandler) {
+            parent.removeEventListener('wheel', parent.__pzWheelHandler);
+        }
+        parent.__pzWheelHandler = (e) => {
+            rolePanzoomInstance.zoomWithWheel(e);
+        };
+        parent.addEventListener('wheel', parent.__pzWheelHandler, { passive: false });
+
+        const btnIn = document.getElementById('btnRoleZoomIn');
+        const btnOut = document.getElementById('btnRoleZoomOut');
+
+        if (btnIn) btnIn.onclick = () => rolePanzoomInstance && rolePanzoomInstance.zoomIn();
+        if (btnOut) btnOut.onclick = () => rolePanzoomInstance && rolePanzoomInstance.zoomOut();
+    }
 
     async function renderMermaidDiagram() {
         const diagramContainer = document.getElementById('mermaidDiagram');
@@ -658,7 +730,7 @@
 
         diagramContainer.innerHTML = `
             <div class="flex items-center justify-center py-10 text-slate-400 text-xs">
-                <i class="fa-solid fa-circle-notch fa-spin text-lg mr-2 text-sky-500"></i> Memuat struktur organisasi...
+                <i class="fa-solid fa-circle-notch fa-spin text-lg mr-2 text-indigo-500"></i> Memuat struktur organisasi...
             </div>
         `;
 
@@ -686,12 +758,13 @@
                 const elementId = `mermaidSvg_${Date.now()}_${renderCounter}`;
                 const { svg } = await window.mermaid.render(elementId, graphDefinition);
                 diagramContainer.innerHTML = svg;
+                initRolePanzoom();
             } catch (error) {
                 console.error('Mermaid Render Error:', error);
                 diagramContainer.innerHTML = `
                     <div class="text-center py-6 text-rose-500 text-xs font-semibold">
                         <i class="fa-solid fa-triangle-exclamation text-2xl mb-2 block"></i>
-                        Gagal merender skema. Klik tombol "Refresh Diagram" di atas.
+                        Gagal merender skema. Klik tombol "Reload" di atas.
                     </div>
                 `;
             }

@@ -174,9 +174,6 @@
                     <button type="button" id="btnZoomOut" title="Zoom Out (-)" class="w-8 h-8 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-bold transition-all shadow-xs flex items-center justify-center cursor-pointer">
                         <i class="fa-solid fa-magnifying-glass-minus text-sm"></i>
                     </button>
-                    <button type="button" id="btnZoomReset" title="Reset Ukuran" class="w-8 h-8 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-bold transition-all shadow-xs flex items-center justify-center cursor-pointer">
-                        <i class="fa-solid fa-rotate text-sm"></i>
-                    </button>
                     <div class="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1"></div>
                     <button type="button" onclick="renderKaryawanOrgChart()" class="px-3 h-8 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer">
                         <i class="fa-solid fa-arrows-rotate"></i> Reload
@@ -886,7 +883,12 @@
     function initPanzoom() {
         const elem = document.getElementById('karyawanOrgDiagram');
         const parent = document.getElementById('mermaidParent');
-        if (!elem || !parent || typeof window.Panzoom === 'undefined') return;
+        if (!elem || !parent) return;
+
+        if (typeof window.Panzoom === 'undefined') {
+            setTimeout(initPanzoom, 60);
+            return;
+        }
 
         if (panzoomInstance) {
             panzoomInstance.destroy();
@@ -903,18 +905,19 @@
             panzoomInstance.pan(0, 0);
         }, 50);
 
-        parent.addEventListener('wheel', panzoomInstance.zoomWithWheel);
+        if (parent.__pzWheelHandler) {
+            parent.removeEventListener('wheel', parent.__pzWheelHandler);
+        }
+        parent.__pzWheelHandler = (e) => {
+            panzoomInstance.zoomWithWheel(e);
+        };
+        parent.addEventListener('wheel', parent.__pzWheelHandler, { passive: false });
 
         const btnIn = document.getElementById('btnZoomIn');
         const btnOut = document.getElementById('btnZoomOut');
-        const btnReset = document.getElementById('btnZoomReset');
 
-        if (btnIn) btnIn.onclick = panzoomInstance.zoomIn;
-        if (btnOut) btnOut.onclick = panzoomInstance.zoomOut;
-        if (btnReset) btnReset.onclick = () => {
-            panzoomInstance.reset();
-            panzoomInstance.zoom(0.9);
-        };
+        if (btnIn) btnIn.onclick = () => panzoomInstance && panzoomInstance.zoomIn();
+        if (btnOut) btnOut.onclick = () => panzoomInstance && panzoomInstance.zoomOut();
     }
 
     function switchKaryawanTab(tabId) {
