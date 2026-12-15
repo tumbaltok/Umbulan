@@ -59,8 +59,8 @@
             <div class="relative z-10 lg:sticky lg:top-8 p-5 sm:p-7 lg:p-9 flex flex-col space-y-5">
                 {{-- 1. Logo Brand Perusahaan --}}
                 <div class="flex items-center space-x-3.5">
-                    <div class="bg-white/15 p-1.5 rounded-2xl backdrop-blur-md border border-white/20 w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center shadow-lg shadow-slate-950/20 overflow-hidden shrink-0">
-                        <img src="{{ asset('images/iconfav.png') }}" alt="Logo PT META" class="w-full h-full object-cover rounded-xl">
+                    <div class="bg-white/95 p-1 rounded-full border-2 border-cyan-200/60 w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center shadow-lg shadow-slate-950/25 overflow-hidden shrink-0">
+                        <img src="{{ asset('images/iconfav.png') }}" alt="Logo PT META" class="w-full h-full object-contain rounded-full">
                     </div>
 
                     <div>
@@ -289,13 +289,13 @@
                                 </div>
                             </div>
 
-                            {{-- Dropdown Pilihan Multi-Role/Jabatan --}}
+                            {{-- Dropdown Pilihan Jabatan (Single Role) --}}
                             <div class="md:col-span-2 relative" id="roleDropdownWrapper">
                                 <div class="flex items-center justify-between mb-1.5">
                                     <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
                                         Peran / Jabatan
                                     </label>
-                                    <span class="text-[10px] text-slate-400 font-medium">* Bisa pilih lebih dari satu peran</span>
+                                    <span class="text-[10px] text-slate-400 font-medium">* Hanya dapat memilih 1 jabatan</span>
                                 </div>
 
                                 {{-- Trigger Panel Dropdown Peran --}}
@@ -306,10 +306,9 @@
                                     <div id="roleDropdownTrigger" onclick="toggleRoleDropdown()"
                                          class="min-h-[42px] w-full pl-9 pr-3 py-1.5 bg-slate-50 hover:bg-white border border-slate-200 rounded-xl text-slate-800 text-xs sm:text-sm cursor-pointer transition-all flex items-center justify-between gap-2 select-none hover:border-slate-300 focus-within:ring-2 focus-within:ring-sky-500 focus-within:border-sky-500 focus-within:bg-white shadow-2xs">
                                         <div id="selectedRolesPills" class="flex flex-wrap items-center gap-1.5 flex-1 min-w-0 py-0.5">
-                                            <span id="rolePlaceholder" class="text-slate-400 text-xs sm:text-sm py-1">Pilih satu atau beberapa jabatan...</span>
+                                            <span id="rolePlaceholder" class="text-slate-400 text-xs sm:text-sm py-1">Pilih 1 jabatan kerja...</span>
                                         </div>
                                         <div class="flex items-center gap-2 text-slate-400 shrink-0 pl-1">
-                                            <span id="roleCountBadge" class="hidden px-2 py-0.5 text-[10px] font-bold bg-sky-100 text-sky-700 rounded-full border border-sky-200">0</span>
                                             <i id="roleChevronIcon" class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200"></i>
                                         </div>
                                     </div>
@@ -331,25 +330,31 @@
 
                                     {{-- Status dan Tombol Reset Pilihan --}}
                                     <div class="flex items-center justify-between px-1 pb-2 border-b border-slate-100 text-[11px] text-slate-500">
-                                        <span id="roleFilterSummary" class="font-medium">Daftar Jabatan:</span>
-                                        <button type="button" onclick="resetSelectedRoles()" class="text-rose-500 hover:text-rose-600 font-semibold cursor-pointer text-[10px] flex items-center gap-1">
+                                        <span id="roleFilterSummary" class="font-medium">Daftar Jabatan (Pilih 1):</span>
+                                        <button type="button" onclick="resetSelectedRoles(event)" class="text-rose-500 hover:text-rose-600 font-semibold cursor-pointer text-[10px] flex items-center gap-1">
                                             <i class="fa-solid fa-rotate-left text-[9px]"></i> Reset Pilihan
                                         </button>
                                     </div>
 
-                                    {{-- Daftar Checkbox Pilihan Peran --}}
+                                    {{-- Daftar Pilihan Peran (Radio Tunggal) --}}
                                     <div id="roleItemsContainer" class="max-h-52 overflow-y-auto space-y-1 pt-1.5 pr-0.5">
                                         @if(isset($daftarRole) && count($daftarRole) > 0)
+                                            @php
+                                                $selectedRoleId = old('role_id');
+                                                if (!$selectedRoleId && is_array(old('roles')) && !empty(old('roles'))) {
+                                                    $selectedRoleId = old('roles')[0];
+                                                }
+                                            @endphp
                                             @foreach($daftarRole as $role)
                                                 @php
-                                                    $isSelected = (is_array(old('roles')) && in_array($role->id, old('roles'))) || old('role_id') == $role->id;
+                                                    $isSelected = (string) $selectedRoleId === (string) $role->id;
                                                 @endphp
                                                 <label class="role-item flex items-center justify-between p-2 rounded-xl hover:bg-sky-50 cursor-pointer transition-colors text-xs select-none" data-name="{{ strtolower($role->role_name) }}">
                                                     <div class="flex items-center space-x-2.5 min-w-0">
-                                                        <input type="checkbox" name="roles[]" value="{{ $role->id }}" data-label="{{ $role->role_name }}"
+                                                        <input type="radio" name="role_id" value="{{ $role->id }}" data-label="{{ $role->role_name }}"
                                                                {{ $isSelected ? 'checked' : '' }}
-                                                               onchange="onRoleCheckboxChange()"
-                                                               class="rounded border-slate-300 text-sky-600 focus:ring-sky-500 w-4 h-4 cursor-pointer role-checkbox">
+                                                               onchange="onRoleSelectionChange(true)"
+                                                               class="border-slate-300 text-sky-600 focus:ring-sky-500 w-4 h-4 cursor-pointer role-radio">
                                                         <span class="font-medium text-slate-700 truncate">{{ $role->role_name }}</span>
                                                     </div>
                                                     <span class="text-[10px] text-slate-400 font-mono">#{{ $role->id }}</span>
@@ -364,7 +369,7 @@
                                         </div>
                                     </div>
                                 </div>
-                                <span id="role-selection-error" class="text-xs text-rose-500 mt-1 hidden font-semibold">* Silakan pilih setidaknya satu peran/jabatan kerja.</span>
+                                <span id="role-selection-error" class="text-xs text-rose-500 mt-1 hidden font-semibold">* Silakan pilih tepat 1 peran/jabatan kerja.</span>
                             </div>
 
                             {{-- Penugasan Rumah Meter (Khusus Peran Area Pipeline) --}}
@@ -699,43 +704,32 @@
             }
         }
 
-        function onRoleCheckboxChange() {
-            const checkedBoxes = Array.from(document.querySelectorAll('.role-checkbox:checked'));
+        function onRoleSelectionChange(shouldClose = false) {
+            const checkedRadio = document.querySelector('.role-radio:checked');
             const pillsContainer = document.getElementById('selectedRolesPills');
-            const countBadge = document.getElementById('roleCountBadge');
             const errorMsg = document.getElementById('role-selection-error');
 
-            if (checkedBoxes.length > 0) {
+            if (checkedRadio) {
                 if (errorMsg) errorMsg.classList.add('hidden');
-                if (countBadge) {
-                    countBadge.innerText = checkedBoxes.length;
-                    countBadge.classList.remove('hidden');
+                const label = checkedRadio.getAttribute('data-label') || 'Role';
+                pillsContainer.innerHTML = `
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200 shadow-2xs transition-all">
+                        <span class="truncate max-w-[180px] sm:max-w-[260px]">${escapeHtml(label)}</span>
+                        <button type="button" onclick="resetSelectedRoles(event)" class="text-sky-500 hover:text-rose-600 p-0.5 rounded transition-colors cursor-pointer" title="Hapus ${escapeHtml(label)}">
+                            <i class="fa-solid fa-xmark text-[10px]"></i>
+                        </button>
+                    </span>
+                `;
+                if (shouldClose) {
+                    toggleRoleDropdown(false);
                 }
-
-                let pillsHtml = '';
-                checkedBoxes.forEach(cb => {
-                    const label = cb.getAttribute('data-label') || 'Role';
-                    const val = cb.value;
-                    pillsHtml += `
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200 shadow-2xs transition-all">
-                            <span class="truncate max-w-[120px] sm:max-w-[160px]">${escapeHtml(label)}</span>
-                            <button type="button" onclick="uncheckRole('${val}', event)" class="text-sky-500 hover:text-rose-600 p-0.5 rounded transition-colors cursor-pointer" title="Hapus ${escapeHtml(label)}">
-                                <i class="fa-solid fa-xmark text-[10px]"></i>
-                            </button>
-                        </span>
-                    `;
-                });
-                pillsContainer.innerHTML = pillsHtml;
             } else {
-                pillsContainer.innerHTML = `<span id="rolePlaceholder" class="text-slate-400 text-xs sm:text-sm py-1">Pilih satu atau beberapa jabatan...</span>`;
-                if (countBadge) countBadge.classList.add('hidden');
+                pillsContainer.innerHTML = `<span id="rolePlaceholder" class="text-slate-400 text-xs sm:text-sm py-1">Pilih 1 jabatan kerja...</span>`;
             }
 
             // Cek apakah role AREA (PIPELINE) dipilih
-            const isPipelineSelected = checkedBoxes.some(cb => {
-                const label = (cb.getAttribute('data-label') || '').toLowerCase();
-                return label.includes('pipeline') || cb.value === '14';
-            });
+            const selectedLabel = checkedRadio ? (checkedRadio.getAttribute('data-label') || '').toLowerCase() : '';
+            const isPipelineSelected = checkedRadio && (selectedLabel.includes('pipeline') || checkedRadio.value === '14');
 
             const rmContainer = document.getElementById('pipelineRumahMeterContainer');
             if (rmContainer) {
@@ -743,7 +737,6 @@
                     rmContainer.classList.remove('hidden');
                 } else {
                     rmContainer.classList.add('hidden');
-                    // Reset centang jika uncheck pipeline
                     document.querySelectorAll('.rm-checkbox').forEach(c => c.checked = false);
                 }
             }
@@ -755,21 +748,15 @@
             });
         }
 
-        function uncheckRole(roleId, event) {
+        function resetSelectedRoles(event) {
             if (event) {
                 event.stopPropagation();
             }
-            const cb = document.querySelector(`.role-checkbox[value="${roleId}"]`);
-            if (cb) {
-                cb.checked = false;
-                onRoleCheckboxChange();
+            const checkedRadio = document.querySelector('.role-radio:checked');
+            if (checkedRadio) {
+                checkedRadio.checked = false;
             }
-        }
-
-        function resetSelectedRoles() {
-            const checkedBoxes = document.querySelectorAll('.role-checkbox:checked');
-            checkedBoxes.forEach(cb => cb.checked = false);
-            onRoleCheckboxChange();
+            onRoleSelectionChange(false);
         }
 
         function escapeHtml(str) {
@@ -789,7 +776,7 @@
         });
 
         document.addEventListener('DOMContentLoaded', function() {
-            onRoleCheckboxChange();
+            onRoleSelectionChange(false);
             toggleScheduleOptions();
         });
 
@@ -966,15 +953,15 @@
             const notifIcon = document.getElementById('notif-icon');
             const notifMessage = document.getElementById('notif-message');
 
-            // Validasi Pemilihan Role
-            const selectedRoles = document.querySelectorAll('input[name="roles[]"]:checked');
+            // Validasi Pemilihan Role (Wajib Tepat 1 Jabatan)
+            const selectedRoles = document.querySelectorAll('input[name="role_id"]:checked');
             const roleError = document.getElementById('role-selection-error');
-            if (selectedRoles.length === 0) {
+            if (selectedRoles.length !== 1) {
                 if (roleError) roleError.classList.remove('hidden');
                 notification.style.display = 'flex';
                 notification.className = "mb-6 p-4 rounded-xl border flex items-center space-x-3 bg-rose-50 border-rose-200 text-rose-800";
                 notifIcon.innerHTML = `<i class="fa-solid fa-circle-exclamation text-rose-500 text-lg"></i>`;
-                notifMessage.innerText = "Error: Silakan pilih minimal satu peran/jabatan yang diemban.";
+                notifMessage.innerText = "Error: Silakan pilih tepat 1 peran/jabatan yang diemban.";
                 return;
             }
             if (roleError) roleError.classList.add('hidden');

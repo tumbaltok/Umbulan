@@ -5,9 +5,18 @@
 # ==============================================================================
 set -e
 
-# 1. Tentukan Direktori Proyek Utama
+# 1. Tentukan Direktori Proyek Utama & Environment Dasar
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$APP_DIR"
+
+export HOME="${HOME:-/root}"
+export COMPOSER_HOME="${COMPOSER_HOME:-$HOME/.composer}"
+export COMPOSER_ALLOW_SUPERUSER=1
+
+export PATH="/www/server/php/85/bin:/www/server/php/84/bin:/www/server/php/83/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
+for node_bin in /www/server/nodejs/*/bin; do
+    [ -d "$node_bin" ] && export PATH="$node_bin:$PATH"
+done
 
 echo "=================================================================="
 echo "  🚀 MEMULAI ONE-CLICK DEPLOYMENT: ERP META ADHYA TIRTA UMBULAN   "
@@ -15,16 +24,18 @@ echo "  📁 Lokasi Proyek: $APP_DIR                                      "
 echo "=================================================================="
 
 # 2. Deteksi Path PHP (Khusus kompatibilitas aaPanel & Linux Standar)
-if [ -f "/www/server/php/83/bin/php" ]; then
-    PHP_BIN="/www/server/php/83/bin/php"
+if [ -f "/www/server/php/85/bin/php" ]; then
+    PHP_BIN="/www/server/php/85/bin/php"
 elif [ -f "/www/server/php/84/bin/php" ]; then
     PHP_BIN="/www/server/php/84/bin/php"
+elif [ -f "/www/server/php/83/bin/php" ]; then
+    PHP_BIN="/www/server/php/83/bin/php"
 elif [ -f "/www/server/php/82/bin/php" ]; then
     PHP_BIN="/www/server/php/82/bin/php"
 elif command -v php >/dev/null 2>&1; then
-    PHP_BIN="php"
+    PHP_BIN="$(command -v php)"
 else
-    echo "❌ [ERROR] PHP tidak ditemukan di sistem. Harap install PHP 8.3 terlebih dahulu."
+    echo "❌ [ERROR] PHP tidak ditemukan di sistem. Harap install PHP 8.3+ terlebih dahulu."
     exit 1
 fi
 echo "🐘 [PHP] Menggunakan interpreter: $($PHP_BIN -v | head -n 1)"
@@ -32,6 +43,10 @@ echo "🐘 [PHP] Menggunakan interpreter: $($PHP_BIN -v | head -n 1)"
 # 3. Deteksi Path Composer (Auto-install composer.phar jika belum ada)
 if command -v composer >/dev/null 2>&1; then
     COMPOSER_CMD="composer"
+elif [ -f "/www/server/php/85/bin/composer" ]; then
+    COMPOSER_CMD="$PHP_BIN /www/server/php/85/bin/composer"
+elif [ -f "/www/server/php/84/bin/composer" ]; then
+    COMPOSER_CMD="$PHP_BIN /www/server/php/84/bin/composer"
 elif [ -f "/www/server/php/83/bin/composer" ]; then
     COMPOSER_CMD="$PHP_BIN /www/server/php/83/bin/composer"
 elif [ -f "$APP_DIR/composer.phar" ]; then
@@ -114,6 +129,10 @@ fi
 # 7. Tarik Pembaruan Kode Terbaru dari Git (jika repository git terkonfigurasi)
 if [ -d "$APP_DIR/.git" ]; then
     echo "📥 [2/11] Memeriksa pembaruan kode Git..."
+    if ! git config --global --get-all safe.directory 2>/dev/null | grep -Fxq "$APP_DIR"; then
+        git config --global --add safe.directory "$APP_DIR" 2>/dev/null || true
+    fi
+    git checkout -- public/sw.js 2>/dev/null || true
     git pull origin main 2>/dev/null || git pull 2>/dev/null || echo "ℹ️ Git pull dilewati atau sudah versi terbaru."
 fi
 
@@ -155,20 +174,91 @@ fi
 echo "🔗 [8/11] Memastikan Symlink Storage Aktif..."
 $PHP_BIN artisan storage:link 2>/dev/null || true
 
-# 14. Menjalankan Background Queue Worker via PM2 (Fallback jika belum ada Supervisor)
-echo "⚙️ [9/11] Mengonfigurasi Laravel Queue Worker..."
-if command -v pm2 >/dev/null 2>&1; then
-    if pm2 describe umbulan-worker >/dev/null 2>&1; then
-        pm2 restart umbulan-worker
-    else
-        pm2 start "$PHP_BIN artisan queue:work --tries=3 --timeout=90" --name umbulan-worker
-    fi
-    pm2 save 2>/dev/null || true
+# Pastikan permission dan kepemilikan storage/cache sebelum menjalankan worker
+mkdir -p "$APP_DIR/storage/logs" "$APP_DIR/bootstrap/cache"
+chmod -R 775 "$APP_DIR/storage" "$APP_DIR/bootstrap/cache" 2>/dev/null || true
+
+WORKER_USER="$(id -un)"
+if id "www" >/dev/null 2>&1; then
+    WORKER_USER="www"
+    chown -R www:www "$APP_DIR/storage" "$APP_DIR/bootstrap/cache" 2>/dev/null || true
+elif id "www-data" >/dev/null 2>&1; then
+    WORKER_USER="www-data"
+    chown -R www-data:www-data "$APP_DIR/storage" "$APP_DIR/bootstrap/cache" 2>/dev/null || true
 fi
 
-# Jika Supervisor tersedia di sistem, lakukan reload juga
-if command -v supervisorctl >/dev/null 2>&1; then
-    sudo supervisorctl restart umbulan-worker:* 2>/dev/null || supervisorctl restart umbulan-worker:* 2>/dev/null || true
+# 14. Menjalankan Background Queue Worker (Supervisor / PM2)
+echo "⚙️ [9/11] Mengonfigurasi Laravel Queue Worker..."
+WORKER_STARTED=false
+
+# Jika PM2 sudah mengelola umbulan-worker, cukup restart via PM2
+if command -v pm2 >/dev/null 2>&1 && pm2 describe umbulan-worker >/dev/null 2>&1; then
+    pm2 restart umbulan-worker
+    pm2 save 2>/dev/null || true
+    echo "✅ Queue Worker aktif via PM2 (umbulan-worker)."
+    WORKER_STARTED=true
+fi
+
+# Jika Supervisor belum ada dan skrip berjalan sebagai root di Ubuntu/Debian, pasang otomatis
+if [ "$WORKER_STARTED" = "false" ] && ! command -v supervisorctl >/dev/null 2>&1 && ! command -v pm2 >/dev/null 2>&1; then
+    if [ "$(id -u)" -eq 0 ] && command -v apt-get >/dev/null 2>&1; then
+        echo "📥 Memasang Supervisor agar Laravel Queue Worker berjalan otomatis..."
+        DEBIAN_FRONTEND=noninteractive apt-get update -qq 2>/dev/null || true
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq supervisor 2>/dev/null || true
+    elif command -v npm >/dev/null 2>&1; then
+        echo "📥 Memasang PM2 global sebagai fallback Queue Worker..."
+        npm install -g pm2 --silent 2>/dev/null || true
+    fi
+fi
+
+# Konfigurasi & jalankan Supervisor jika tersedia
+if [ "$WORKER_STARTED" = "false" ] && command -v supervisorctl >/dev/null 2>&1; then
+    if [ "$(id -u)" -eq 0 ]; then
+        systemctl enable supervisor >/dev/null 2>&1 || true
+        systemctl start supervisor >/dev/null 2>&1 || service supervisor start >/dev/null 2>&1 || true
+    fi
+
+    SUPERVISOR_CONF="/etc/supervisor/conf.d/umbulan-worker.conf"
+    if [ -w "/etc/supervisor/conf.d" ]; then
+        touch "$APP_DIR/storage/logs/queue-worker.log" 2>/dev/null || true
+        chown "$WORKER_USER:$WORKER_USER" "$APP_DIR/storage/logs/queue-worker.log" 2>/dev/null || true
+
+        cat > "$SUPERVISOR_CONF" <<EOF
+[program:umbulan-worker]
+process_name=%(program_name)s_%(process_num)02d
+command=$PHP_BIN $APP_DIR/artisan queue:work database --sleep=3 --tries=3 --max-time=3600 --timeout=90
+directory=$APP_DIR
+autostart=true
+autorestart=true
+stopasgroup=true
+killasgroup=true
+user=$WORKER_USER
+numprocs=1
+redirect_stderr=true
+stdout_logfile=$APP_DIR/storage/logs/queue-worker.log
+stopwaitsecs=3600
+EOF
+        supervisorctl reread >/dev/null 2>&1 || true
+        supervisorctl update >/dev/null 2>&1 || true
+        supervisorctl restart umbulan-worker:* >/dev/null 2>&1 || supervisorctl start umbulan-worker:* >/dev/null 2>&1 || true
+        supervisorctl status umbulan-worker:* || true
+        echo "✅ Queue Worker aktif via Supervisor ($SUPERVISOR_CONF)."
+        WORKER_STARTED=true
+    else
+        sudo supervisorctl restart umbulan-worker:* 2>/dev/null && WORKER_STARTED=true || true
+    fi
+fi
+
+# Fallback PM2 jika Supervisor tidak tersedia
+if [ "$WORKER_STARTED" = "false" ] && command -v pm2 >/dev/null 2>&1; then
+    pm2 start "$APP_DIR/artisan" --name umbulan-worker --interpreter "$PHP_BIN" -- queue:work database --sleep=3 --tries=3 --max-time=3600 --timeout=90
+    pm2 save 2>/dev/null || true
+    echo "✅ Queue Worker aktif via PM2 (umbulan-worker)."
+    WORKER_STARTED=true
+fi
+
+if [ "$WORKER_STARTED" = "false" ]; then
+    echo "⚠️ [PERINGATAN] Supervisor maupun PM2 tidak ditemukan dan gagal dipasang otomatis. Pasang salah satunya agar antrean Queue berjalan."
 fi
 
 # 15. Pemasangan Otomatis Cron Job (Reset Saldo Cuti Haid Bulanan, Reset Saldo Tahunan, Followup Notif)

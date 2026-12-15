@@ -701,29 +701,46 @@
 
 @if(session('success'))
 <script>
-    document.addEventListener("DOMContentLoaded", function() {
-        const isDark = document.documentElement.classList.contains('dark');
-        Swal.fire({
-            title: 'PENGAJUAN BERHASIL!',
-            text: "{{ session('success') }}",
-            icon: 'success',
-            confirmButtonText: 'Buka Riwayat',
-            confirmButtonColor: '#0284c7',
-            background: isDark ? '#1e293b' : '#ffffff',
-            color: isDark ? '#f8fafc' : '#0f172a',
-            customClass: {
-                popup: `rounded-3xl border ${isDark ? 'border-slate-700 shadow-2xl' : 'border-slate-200 shadow-xl'}`,
-                confirmButton: 'px-6 py-2.5 rounded-xl font-bold text-sm shadow-md shadow-sky-500/20 cursor-pointer'
-            }
-        }).then(() => {
-            window.location.href = "{{ route('cuti.riwayat') }}";
-        });
-    });
+    (function () {
+        function showCutiSuccessAlert() {
+            if (window.__cutiSuccessAlertShown) return;
+            window.__cutiSuccessAlertShown = true;
+
+            const isDark = document.documentElement.classList.contains('dark');
+            Swal.fire({
+                title: 'PENGAJUAN BERHASIL!',
+                text: "{{ session('success') }}",
+                icon: 'success',
+                confirmButtonText: 'Buka Riwayat',
+                confirmButtonColor: '#0284c7',
+                background: isDark ? '#1e293b' : '#ffffff',
+                color: isDark ? '#f8fafc' : '#0f172a',
+                customClass: {
+                    popup: `rounded-3xl border ${isDark ? 'border-slate-700 shadow-2xl' : 'border-slate-200 shadow-xl'}`,
+                    confirmButton: 'px-6 py-2.5 rounded-xl font-bold text-sm shadow-md shadow-sky-500/20 cursor-pointer'
+                }
+            }).then(() => {
+                window.location.href = "{{ route('cuti.riwayat') }}";
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', showCutiSuccessAlert);
+        document.addEventListener('turbo:load', showCutiSuccessAlert);
+        if (document.readyState !== 'loading') {
+            showCutiSuccessAlert();
+        }
+    })();
 </script>
 @endif
 
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
+    function initCutiCreatePage() {
+        const form = document.getElementById('formCuti');
+        if (!form || form.dataset.initialized === 'true') {
+            return;
+        }
+        form.dataset.initialized = 'true';
+
         const dataJenisCuti = @json($jenisCuti);
         const oldJenisCutiId = "{{ old('jenis_cuti_id') }}";
         const oldSubCutiId = "{{ old('sub_cuti_id') }}";
@@ -790,7 +807,6 @@
         const tombolSubmit = document.getElementById('btn-submit');
         const pesanErrorSaldo = document.getElementById('pesan-error-saldo');
         const pesanErrorSaldoText = document.getElementById('pesan-error-saldo-text');
-        const form = document.getElementById('formCuti');
 
         let isConfirmed = false;
 
@@ -1400,13 +1416,20 @@
 
         // INITIAL LOAD
         batasiKalenderSelesai();
-        if (oldJenisCutiId) {
-            handleJenisCutiChange(oldJenisCutiId, true);
+        const initialJenisId = oldJenisCutiId || jenisCutiSelect.value;
+        if (initialJenisId) {
+            handleJenisCutiChange(initialJenisId, true);
         }
         if (tanggalMulai.value && tanggalSelesai.value) {
             hitungDanUpdateDurasi();
         }
         periksaSaldo();
-    });
+    }
+
+    document.addEventListener('DOMContentLoaded', initCutiCreatePage);
+    document.addEventListener('turbo:load', initCutiCreatePage);
+    if (document.readyState !== 'loading') {
+        initCutiCreatePage();
+    }
 </script>
 @endpush

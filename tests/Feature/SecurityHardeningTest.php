@@ -308,12 +308,13 @@ class SecurityHardeningTest extends TestCase
         Storage::fake('public');
 
         $file = UploadedFile::fake()->image('surat_sakit.jpg');
+        $workDay = now()->next(\Carbon\Carbon::MONDAY)->toDateString();
 
         $this->actingAs($this->staffUser)
             ->post(route('cuti.storeWeb'), [
                 'jenis_cuti_id' => $this->jenisCuti->id,
-                'tanggal_mulai' => now()->addDays(4)->toDateString(),
-                'tanggal_selesai' => now()->addDays(4)->toDateString(),
+                'tanggal_mulai' => $workDay,
+                'tanggal_selesai' => $workDay,
                 'alasan_cuti' => 'Keperluan pribadi',
                 'dokumen_pendukung' => $file,
             ])->assertRedirect(route('cuti.riwayat'));

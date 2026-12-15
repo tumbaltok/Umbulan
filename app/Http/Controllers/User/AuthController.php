@@ -85,14 +85,14 @@ class AuthController extends Controller
     // Memproses registrasi akun karyawan baru
     public function registerWeb(Request $request)
     {
-        // 1. ATURAN VALIDASI MULTI-ROLE & DATA UTAMA
+        // 1. ATURAN VALIDASI SINGLE-ROLE & DATA UTAMA
         $request->validate([
             'nip' => 'nullable|string|max:50|unique:users,nip',
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users,email',
-            'roles' => 'required_without:role_id|array|min:1',
-            'roles.*' => 'exists:roles,id',
-            'role_id' => 'nullable|exists:roles,id',
+            'roles' => 'required_without:role_id|nullable|array|size:1',
+            'roles.*' => 'integer|exists:roles,id',
+            'role_id' => 'required_without:roles|nullable|integer|exists:roles,id',
             'gender_id' => 'nullable',
             'gender' => 'nullable|in:Laki-laki,Perempuan,Pria,Wanita',
             'station_id' => 'required|exists:stations,id',
@@ -103,33 +103,46 @@ class AuthController extends Controller
             'roster_start_date' => 'nullable|date_format:Y-m-d',
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
         ], [
+            'role_id.required_without' => 'Silakan pilih tepat 1 peran/jabatan kerja.',
+            'roles.required_without' => 'Silakan pilih tepat 1 peran/jabatan kerja.',
+            'roles.size' => 'Setiap pendaftar hanya diperbolehkan memilih tepat 1 peran/jabatan kerja.',
             'schedule_type.required' => 'Silakan tentukan jadwal kerja Anda.',
             'schedule_type.in' => 'Tipe jadwal kerja yang dipilih tidak valid.',
             'current_shift_choice.required_if' => 'Silakan tentukan shift awal untuk jadwal roster.',
             'current_shift_choice.in' => 'Pilihan shift awal roster tidak valid.',
         ]);
 
-        // Ambil daftar ID role terpilih
-        $roleIds = [];
-        if ($request->has('roles') && is_array($request->roles)) {
-            $roleIds = array_map('intval', $request->roles);
-        } elseif ($request->filled('role_id')) {
-            $roleIds = [(int)$request->role_id];
+        // Ambil tepat 1 ID role terpilih (menolak pemilihan lebih dari 1 jabatan)
+        $submittedRoleIds = [];
+        if ($request->filled('role_id')) {
+            $submittedRoleIds[] = (int) $request->role_id;
         }
-
-        $primaryRoleId = !empty($roleIds) ? $roleIds[0] : null;
-
-        if (!empty($roleIds)) {
-            $selectedRoles = Role::whereIn('id', $roleIds)->get();
-            foreach ($selectedRoles as $selectedRole) {
-                if ($this->isBlockedSelfRegistrationRole($selectedRole)) {
-                    $errorField = $request->has('roles') ? 'roles' : 'role_id';
-
-                    return back()->withErrors([
-                        $errorField => 'Jabatan pimpinan atau administrator tidak dapat dipilih melalui pendaftaran mandiri.',
-                    ])->withInput($request->except(['password', 'password_confirmation']));
+        if ($request->has('roles') && is_array($request->roles)) {
+            foreach ($request->roles as $rId) {
+                if ($rId !== null && $rId !== '') {
+                    $submittedRoleIds[] = (int) $rId;
                 }
             }
+        }
+        $roleIds = array_values(array_unique(array_filter($submittedRoleIds, fn ($id) => $id > 0)));
+
+        if (count($roleIds) !== 1) {
+            $errorField = $request->has('roles') ? 'roles' : 'role_id';
+
+            return back()->withErrors([
+                $errorField => 'Setiap pendaftar hanya diperbolehkan memilih tepat 1 peran/jabatan kerja.',
+            ])->withInput($request->except(['password', 'password_confirmation']));
+        }
+
+        $primaryRoleId = $roleIds[0];
+
+        $selectedRole = Role::find($primaryRoleId);
+        if (!$selectedRole || $this->isBlockedSelfRegistrationRole($selectedRole)) {
+            $errorField = $request->has('roles') ? 'roles' : 'role_id';
+
+            return back()->withErrors([
+                $errorField => 'Jabatan pimpinan atau administrator tidak dapat dipilih melalui pendaftaran mandiri.',
+            ])->withInput($request->except(['password', 'password_confirmation']));
         }
 
         // Tentukan konfigurasi jadwal kerja berdasarkan tipe yang dipilih
@@ -194,17 +207,11 @@ class AuthController extends Controller
             'password' => Hash::make($request->password),
         ]);
 
-        // 3. SINKRONISASI SELURUH ROLES KE PIVOT ROLE_USER
-        if (!empty($roleIds)) {
-            $syncData = [];
-            foreach ($roleIds as $idx => $rId) {
-                $syncData[$rId] = ['is_primary' => ($idx === 0)];
-            }
-            $user->roles()->sync($syncData);
-        }
+        // 3. SINKRONISASI ROLE UTAMA KE PIVOT ROLE_USER
+        $user->roles()->sync([$primaryRoleId => ['is_primary' => true]]);
 
         // 4. SINKRONISASI RUMAH METER JIKA USER MEMILIKI ROLE PIPELINE
-        $isPipelineRole = Role::whereIn('id', $roleIds)
+        $isPipelineRole = Role::where('id', $primaryRoleId)
             ->where(function ($q) {
                 $q->where('role_name', 'LIKE', '%PIPELINE%')
                   ->orWhere('id', 14);
@@ -215,7 +222,7 @@ class AuthController extends Controller
         }
 
         // Audit Log Registrasi
-        Log::info("User baru berhasil terdaftar (Multi-Role): ID {$user->id}, Email: {$user->email}, Roles: " . implode(',', $roleIds));
+        Log::info("User baru berhasil terdaftar (Single-Role): ID {$user->id}, Email: {$user->email}, Role ID: {$primaryRoleId}");
 
         // Kirim Notifikasi Verifikasi Email Bawaan Laravel via Registered Event
         event(new Registered($user));

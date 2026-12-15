@@ -47,9 +47,16 @@ class UserRegistrationScheduleAndPhoneTest extends TestCase
         $response->assertStatus(200);
         $response->assertDontSee('name="phone_number"', false);
         $response->assertDontSee('Nomor WhatsApp');
+        $response->assertSee('type="radio" name="role_id"', false);
+        $response->assertDontSee('name="roles[]"', false);
+        $response->assertSee('object-contain rounded-full', false);
         $response->assertSee('schedule_type');
         $response->assertSee('current_shift_choice');
         $response->assertSee('Pilih Jenis Jadwal Kerja');
+
+        $loginResponse = $this->get(route('login'));
+        $loginResponse->assertStatus(200);
+        $loginResponse->assertSee('object-contain rounded-full', false);
     }
 
     /**
@@ -189,5 +196,63 @@ class UserRegistrationScheduleAndPhoneTest extends TestCase
         $this->assertNull($user->normal_check_in);
         $this->assertNull($user->normal_check_out);
         $this->assertNotNull($user->roster_start_date);
+    }
+
+    /**
+     * Test 6: Pendaftaran wajib tepat 1 jabatan dan menolak pemilihan lebih dari 1 role di backend.
+     */
+    public function test_registration_enforces_single_role_only_on_backend(): void
+    {
+        $secondRole = Role::firstOrCreate(
+            ['role_name' => 'STAF OPERASI'],
+            ['parent_role_id' => null]
+        );
+
+        // 1. Menolak array roles dengan > 1 jabatan
+        $multiArrayResponse = $this->post(route('register.post'), [
+            'name' => 'Multi Role User',
+            'email' => 'multi.array@example.com',
+            'gender_id' => $this->gender->id,
+            'station_id' => $this->station->id,
+            'roles' => [$this->role->id, $secondRole->id],
+            'schedule_type' => 'normal',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ]);
+        $multiArrayResponse->assertSessionHasErrors(['roles']);
+        $this->assertNull(User::where('email', 'multi.array@example.com')->first());
+
+        // 2. Menolak kombinasi role_id + roles yang menghasilkan 2 jabatan berbeda
+        $mixedRoleResponse = $this->post(route('register.post'), [
+            'name' => 'Mixed Role User',
+            'email' => 'mixed.role@example.com',
+            'gender_id' => $this->gender->id,
+            'station_id' => $this->station->id,
+            'role_id' => $this->role->id,
+            'roles' => [$secondRole->id],
+            'schedule_type' => 'normal',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ]);
+        $mixedRoleResponse->assertSessionHasErrors(['roles']);
+        $this->assertNull(User::where('email', 'mixed.role@example.com')->first());
+
+        // 3. Sukses jika memilih tepat 1 jabatan via role_id (format form radio terbaru)
+        $singleResponse = $this->post(route('register.post'), [
+            'name' => 'Single Role User',
+            'email' => 'single.role@example.com',
+            'gender_id' => $this->gender->id,
+            'station_id' => $this->station->id,
+            'role_id' => $this->role->id,
+            'schedule_type' => 'normal',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ]);
+        $singleResponse->assertRedirect(route('login'));
+
+        $created = User::where('email', 'single.role@example.com')->first();
+        $this->assertNotNull($created);
+        $this->assertEquals($this->role->id, (int) $created->role_id);
+        $this->assertEquals(1, $created->roles()->count());
     }
 }

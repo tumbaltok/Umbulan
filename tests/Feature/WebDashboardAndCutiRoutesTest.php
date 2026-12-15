@@ -109,8 +109,14 @@ class WebDashboardAndCutiRoutesTest extends TestCase
 
             if ($createPath === '/cuti/ajukan') {
                 $response->assertViewHas('jenisCuti', function ($items) {
-                    return $items->every(fn ($item) => $item->parent_id === null);
+                    $ijin = $items->firstWhere('kode_cuti', 'IMPI');
+
+                    return $items->every(fn ($item) => $item->parent_id === null)
+                        && $ijin !== null
+                        && $ijin->subCutis->isNotEmpty();
                 });
+                $response->assertSee('turbo:load', false);
+                $response->assertSee('initCutiCreatePage', false);
             }
         }
     }
