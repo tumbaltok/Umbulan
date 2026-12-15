@@ -102,6 +102,9 @@ class PersetujuanCarController extends Controller
                     try {
                         $step2Approvers = $approvalService->getApproversForStage($pengajuan->user, 'car', 2);
                         foreach ($step2Approvers as $app2) {
+                            if ((int) $app2->id === (int) $atasan->id) {
+                                continue;
+                            }
                             SendPushNotification::sendNewSubmission('car', $pengajuan, $app2, 2);
                         }
                     } catch (\Exception $e) {

@@ -86,7 +86,7 @@ class AccountController extends Controller
             }
             $user->update(['profile_photo' => null]);
 
-            return redirect()->back()->with('success', 'Foto profil berhasil dihapus.');
+            return redirect()->route('account.index')->with('success', 'Foto profil berhasil dihapus.');
         }
 
         // LOGIKA HAPUS TTD
@@ -96,7 +96,7 @@ class AccountController extends Controller
             }
             $user->update(['signature' => null]);
 
-            return redirect()->back()->with('success', 'Tanda tangan digital berhasil dihapus.');
+            return redirect()->route('account.index')->with('success', 'Tanda tangan digital berhasil dihapus.');
         }
 
         // VALIDASI LENGKAP
@@ -287,7 +287,7 @@ class AccountController extends Controller
                 }
             }
 
-            return redirect()->back()->with('success', 'Informasi akun dan pengaturan profil berhasil diperbarui!');
+            return redirect()->route('account.index')->with('success', 'Informasi akun dan pengaturan profil berhasil diperbarui!');
         } catch (\Throwable $e) {
             Log::error("Gagal update profil user ID {$user->id}: " . $e->getMessage());
             return back()->withErrors(['error' => 'Terjadi kesalahan saat memperbarui profil. Silakan coba kembali.'])->withInput();

@@ -104,6 +104,9 @@ class PersetujuanMprController extends Controller
                     try {
                         $step2Approvers = $approvalService->getApproversForStage($pengajuan->user, 'mpr', 2);
                         foreach ($step2Approvers as $app2) {
+                            if ((int) $app2->id === (int) $atasan->id) {
+                                continue;
+                            }
                             SendPushNotification::sendNewSubmission('mpr', $pengajuan, $app2, 2);
                         }
                     } catch (\Exception $e) {

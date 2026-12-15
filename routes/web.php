@@ -124,6 +124,14 @@ Route::middleware(['auth', 'prevent-back-history'])->group(function () {
         Route::get('/profile', [AccountController::class, 'index'])->name('account.index');
         Route::put('/profile/update', [AccountController::class, 'update'])->name('account.update');
 
+        // Notifikasi In-App & Web Push PWA
+        Route::get('/notifications/feed', [\App\Http\Controllers\User\NotificationController::class, 'feed'])->name('notifications.feed');
+        Route::post('/notifications/read-all', [\App\Http\Controllers\User\NotificationController::class, 'markAllRead'])->name('notifications.read_all');
+        Route::post('/notifications/{id}/read', [\App\Http\Controllers\User\NotificationController::class, 'markRead'])->name('notifications.read');
+        Route::get('/notifications/vapid-public-key', [\App\Http\Controllers\User\NotificationController::class, 'vapidPublicKey'])->name('notifications.vapid_key');
+        Route::post('/notifications/push-subscribe', [\App\Http\Controllers\User\NotificationController::class, 'subscribe'])->name('notifications.push_subscribe');
+        Route::post('/notifications/push-unsubscribe', [\App\Http\Controllers\User\NotificationController::class, 'unsubscribe'])->name('notifications.push_unsubscribe');
+
         // Jadwal Kerja & Lampiran Privat Terotorisasi
         Route::post('/user/schedule/update', [AccountController::class, 'updateSchedule'])->name('user.schedule.update');
         Route::get('/attachments/{module}/{id}/{detailId?}', [SecureAttachmentController::class, 'show'])

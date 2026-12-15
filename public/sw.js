@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'meta-umbulan-pwa';
-const CACHE_VERSION = 'v-9eb02321ee'; // __SW_VERSION_MARKER__
+const CACHE_VERSION = 'v-93087d980b'; // __SW_VERSION_MARKER__
 
 const CORE_CACHE = `${CACHE_PREFIX}-core-${CACHE_VERSION}`;
 const STATIC_CACHE = `${CACHE_PREFIX}-static-${CACHE_VERSION}`;
@@ -47,7 +47,7 @@ const CORE_PRECACHE_URLS = [
     '/images/iconfav.png',
     '/images/logo-circle.png',
     /*__VITE_PRECACHE_START__*/
-    '/build/assets/app-C49DXLX_.css',
+    '/build/assets/app-DTM0SyDB.css',
     '/build/assets/app-r7y4DQCO.js',
     '/build/assets/fonts-DkuEHybc.css',
     '/build/assets/instrument-sans-400-normal-D1W7dsQl.woff',
@@ -211,3 +211,69 @@ async function staleWhileRevalidate(request, cacheName, allowOpaque) {
 
     return new Response('', { status: 504, statusText: 'Gateway Timeout' });
 }
+
+self.addEventListener('push', (event) => {
+    let payload = {};
+    if (event.data) {
+        try {
+            payload = event.data.json();
+        } catch (_) {
+            payload = {
+                title: 'Portal META Umbulan',
+                body: event.data.text() || 'Anda memiliki pembaruan notifikasi baru.',
+            };
+        }
+    }
+
+    const title = payload.title || 'Portal META Umbulan';
+    const targetUrl = (payload.data && payload.data.url) || payload.url || '/dashboard';
+    const options = {
+        body: payload.body || 'Ada pembaruan pengajuan di portal karyawan.',
+        icon: payload.icon || '/icons/icon-192x192.png',
+        badge: payload.badge || '/icons/icon-192x192.png',
+        tag: payload.tag || 'umbulan-portal-notif',
+        renotify: true,
+        vibrate: [150, 75, 150],
+        data: {
+            ...(payload.data || {}),
+            url: targetUrl,
+        },
+    };
+
+    event.waitUntil((async () => {
+        await self.registration.showNotification(title, options);
+        const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of windowClients) {
+            client.postMessage({
+                type: 'UMBULAN_PUSH_RECEIVED',
+                payload,
+            });
+        }
+    })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const rawUrl = (event.notification.data && event.notification.data.url) || '/dashboard';
+    const resolvedUrl = new URL(rawUrl, self.location.origin).href;
+
+    event.waitUntil((async () => {
+        const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of windowClients) {
+            if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+                await client.focus();
+                if ('navigate' in client) {
+                    try {
+                        await client.navigate(resolvedUrl);
+                    } catch (_) {
+                        // Abaikan jika navigate tidak diizinkan pada tab tertentu
+                    }
+                }
+                return;
+            }
+        }
+        if (self.clients.openWindow) {
+            await self.clients.openWindow(resolvedUrl);
+        }
+    })());
+});

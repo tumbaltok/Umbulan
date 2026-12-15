@@ -175,7 +175,8 @@ echo "🔗 [8/11] Memastikan Symlink Storage Aktif..."
 $PHP_BIN artisan storage:link 2>/dev/null || true
 
 # Pastikan permission dan kepemilikan storage/cache sebelum menjalankan worker
-mkdir -p "$APP_DIR/storage/logs" "$APP_DIR/bootstrap/cache"
+mkdir -p "$APP_DIR/storage/logs" "$APP_DIR/storage/app/private" "$APP_DIR/bootstrap/cache"
+$PHP_BIN artisan webpush:vapid >/dev/null 2>&1 || true
 chmod -R 775 "$APP_DIR/storage" "$APP_DIR/bootstrap/cache" 2>/dev/null || true
 
 WORKER_USER="$(id -un)"
@@ -289,6 +290,9 @@ if id "www" >/dev/null 2>&1; then
 elif id "www-data" >/dev/null 2>&1; then
     chown -R www-data:www-data "$APP_DIR/storage" "$APP_DIR/bootstrap/cache" 2>/dev/null || true
 fi
+
+# Pastikan Queue Worker memuat ulang cache konfigurasi & event listener terbaru
+$PHP_BIN artisan queue:restart 2>/dev/null || true
 
 # 17. Kembalikan Aplikasi ke Status Online
 $PHP_BIN artisan up 2>/dev/null || true

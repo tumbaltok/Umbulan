@@ -749,10 +749,17 @@
 @endsection
 
 @push('modals')
+@php
+    $modalHasValidSignature = !empty($user->signature) && (
+        file_exists(public_path('storage/' . $user->signature)) ||
+        \Illuminate\Support\Facades\Storage::disk('public')->exists($user->signature)
+    );
+@endphp
 
 {{-- MODAL FOTO PROFIL --}}
 <div id="photoModal"
      data-has-error="{{ $errors->has('profile_photo') ? 'true' : 'false' }}"
+     data-just-saved="{{ session('success') ? 'true' : 'false' }}"
      class="fixed inset-0 z-[9999] hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
     <div id="modalBackdrop" class="fixed inset-0 bg-slate-950/75 backdrop-blur-md transition-opacity -z-10 cursor-pointer" onclick="hidePhotoModal()"></div>
     <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-2xl w-full max-w-md p-6 relative z-10 transform transition-all my-auto max-h-[90vh] overflow-y-auto border border-slate-200/80 dark:border-slate-700/80">
@@ -785,7 +792,7 @@
 
             @if($user->profile_photo)
                 <div class="pt-2 text-center border-t border-slate-100 dark:border-slate-700/80">
-                    <form action="{{ route('account.update') }}" method="POST">
+                    <form action="{{ route('account.update') }}" method="POST" id="deletePhotoForm">
                         @csrf
                         @method('PUT')
                         <input type="hidden" name="delete_photo" value="1">
@@ -799,7 +806,7 @@
 
         <div class="flex items-center space-x-2.5 mt-6 justify-end border-t border-slate-100 dark:border-slate-700/80 pt-4">
             <button type="button" id="cancelModalPhotoBtn" onclick="hidePhotoModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer">Batal</button>
-            <button type="submit" form="uploadPhotoForm" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/25 transition-all cursor-pointer" style="background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%) !important; color: #ffffff !important;">Simpan Foto</button>
+            <button type="submit" id="btnSubmitPhoto" form="uploadPhotoForm" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/25 transition-all cursor-pointer" style="background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%) !important; color: #ffffff !important;">Simpan Foto</button>
         </div>
     </div>
 </div>
@@ -807,6 +814,8 @@
 {{-- MODAL UPLOAD TANDA TANGAN DIGITAL (TTD) --}}
 <div id="signatureModal"
      data-has-error="{{ $errors->has('signature') ? 'true' : 'false' }}"
+     data-has-signature="{{ $modalHasValidSignature ? 'true' : 'false' }}"
+     data-just-saved="{{ session('success') ? 'true' : 'false' }}"
      class="fixed inset-0 z-[9999] hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
     <div id="modalSignatureBackdrop" class="fixed inset-0 bg-slate-950/75 backdrop-blur-md transition-opacity -z-10 cursor-pointer" onclick="hideSigModal()"></div>
     <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-2xl w-full max-w-md p-6 relative z-10 transform transition-all my-auto max-h-[90vh] overflow-y-auto border border-slate-200/80 dark:border-slate-700/80">
@@ -839,7 +848,7 @@
 
             @if($user->signature)
                 <div class="pt-2 text-center border-t border-slate-100 dark:border-slate-700/80">
-                    <form action="{{ route('account.update') }}" method="POST">
+                    <form action="{{ route('account.update') }}" method="POST" id="deleteSignatureForm">
                         @csrf
                         @method('PUT')
                         <input type="hidden" name="delete_signature" value="1">
@@ -853,7 +862,7 @@
 
         <div class="flex items-center space-x-2.5 mt-6 justify-end border-t border-slate-100 dark:border-slate-700/80 pt-4">
             <button type="button" id="cancelModalSignatureBtn" onclick="hideSigModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer">Batal</button>
-            <button type="submit" form="uploadSignatureForm" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/25 transition-all cursor-pointer" style="background: linear-gradient(135deg, #059669 0%, #0d9488 100%) !important; color: #ffffff !important;">Simpan TTD</button>
+            <button type="submit" id="btnSubmitSignature" form="uploadSignatureForm" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/25 transition-all cursor-pointer" style="background: linear-gradient(135deg, #059669 0%, #0d9488 100%) !important; color: #ffffff !important;">Simpan TTD</button>
         </div>
     </div>
 </div>
@@ -1290,8 +1299,9 @@
         if (modalPhoto) {
             modalPhoto.classList.remove("flex");
             modalPhoto.classList.add("hidden");
-            document.body.classList.remove("overflow-hidden");
         }
+        document.body.classList.remove("overflow-hidden");
+        document.body.style.overflow = "";
     }
     window.hidePhotoModal = hidePhotoModal;
 
@@ -1313,8 +1323,9 @@
         if (modalSig) {
             modalSig.classList.remove("flex");
             modalSig.classList.add("hidden");
-            document.body.classList.remove("overflow-hidden");
         }
+        document.body.classList.remove("overflow-hidden");
+        document.body.style.overflow = "";
     }
     window.hideSigModal = hideSigModal;
 
@@ -1356,24 +1367,90 @@
         }
 
         const modalPhoto = document.getElementById("photoModal");
-        if (modalPhoto && modalPhoto.dataset.hasError === 'true') {
-            showPhotoModal();
+        if (modalPhoto) {
+            if (modalPhoto.dataset.hasError === 'true') {
+                showPhotoModal();
+            } else {
+                hidePhotoModal();
+            }
         }
 
         const modalSig = document.getElementById("signatureModal");
-        if (modalSig && modalSig.dataset.hasError === 'true') {
-            showSigModal();
+        const urlParamsSig = new URLSearchParams(window.location.search);
+        const wantsSigFromUrl = urlParamsSig.get('signature_required') === '1'
+            || window.location.hash === '#signature'
+            || window.location.hash === '#signatureModal';
+
+        if (wantsSigFromUrl) {
+            const cleanUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+            window.history.replaceState({ path: cleanUrl }, '', cleanUrl);
         }
 
-        const urlParamsSig = new URLSearchParams(window.location.search);
-        if (urlParamsSig.get('signature_required') === '1' || window.location.hash === '#signature' || window.location.hash === '#signatureModal') {
-            showSigModal();
+        if (modalSig) {
+            const hasErrorSig = modalSig.dataset.hasError === 'true';
+            const hasSignature = modalSig.dataset.hasSignature === 'true';
+            const justSaved = modalSig.dataset.justSaved === 'true';
+
+            if (hasErrorSig || (wantsSigFromUrl && !hasSignature && !justSaved)) {
+                showSigModal();
+            } else {
+                hideSigModal();
+            }
+        }
+
+        // Langsung tutup modal foto/TTD segera saat tombol Simpan atau Hapus di-submit
+        const uploadPhotoForm = document.getElementById('uploadPhotoForm');
+        const deletePhotoForm = document.getElementById('deletePhotoForm');
+        const uploadSigForm = document.getElementById('uploadSignatureForm');
+        const deleteSigForm = document.getElementById('deleteSignatureForm');
+
+        if (uploadPhotoForm && !uploadPhotoForm.dataset.closeBound) {
+            uploadPhotoForm.dataset.closeBound = '1';
+            uploadPhotoForm.addEventListener('submit', function () {
+                const fileInput = document.getElementById('profile_photo_input');
+                if (fileInput && fileInput.files && fileInput.files.length > 0) {
+                    hidePhotoModal();
+                }
+            });
+        }
+        if (deletePhotoForm && !deletePhotoForm.dataset.closeBound) {
+            deletePhotoForm.dataset.closeBound = '1';
+            deletePhotoForm.addEventListener('submit', hidePhotoModal);
+        }
+        if (uploadSigForm && !uploadSigForm.dataset.closeBound) {
+            uploadSigForm.dataset.closeBound = '1';
+            uploadSigForm.addEventListener('submit', function () {
+                const fileInput = document.getElementById('signature_input');
+                if (fileInput && fileInput.files && fileInput.files.length > 0) {
+                    hideSigModal();
+                }
+            });
+        }
+        if (deleteSigForm && !deleteSigForm.dataset.closeBound) {
+            deleteSigForm.dataset.closeBound = '1';
+            deleteSigForm.addEventListener('submit', hideSigModal);
         }
     }
 
-    document.addEventListener("DOMContentLoaded", initPengaturanPage);
-    document.addEventListener("turbo:load", initPengaturanPage);
-    document.addEventListener("turbo:render", initPengaturanPage);
+    if (!window.__umbulanPengaturanEventsBound) {
+        window.__umbulanPengaturanEventsBound = true;
+        document.addEventListener("DOMContentLoaded", initPengaturanPage);
+        document.addEventListener("turbo:load", initPengaturanPage);
+        document.addEventListener("turbo:render", initPengaturanPage);
+        document.addEventListener("turbo:before-cache", function () {
+            hidePhotoModal();
+            hideSigModal();
+        });
+        document.addEventListener("turbo:submit-start", function (e) {
+            const target = e.target;
+            if (!target) return;
+            if (target.id === 'uploadPhotoForm' || target.id === 'deletePhotoForm') {
+                hidePhotoModal();
+            } else if (target.id === 'uploadSignatureForm' || target.id === 'deleteSignatureForm') {
+                hideSigModal();
+            }
+        });
+    }
     if (document.readyState === 'interactive' || document.readyState === 'complete') {
         initPengaturanPage();
     }

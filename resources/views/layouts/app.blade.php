@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="turbo-cache-control" content="no-cache">
     <title>@yield('title') | PT META Adhya Tirta Umbulan</title>
@@ -26,13 +26,20 @@
             @endauth
         })();
 
-        // Pre-init: deteksi status sematan sidebar desktop untuk hindari layout shift
+        // Pre-init: deteksi status sematan sidebar desktop & mode PWA ponsel terinstal untuk hindari layout shift
         (function() {
             var savedPinnedStatus = localStorage.getItem('umbulan_sidebar_pinned');
             var savedCollapsedStatus = localStorage.getItem('umbulan_sidebar_manual_collapsed');
             if ((savedPinnedStatus === 'true' || (savedPinnedStatus === null && window.innerWidth >= 1024)) && window.innerWidth >= 768) {
                 if (savedCollapsedStatus !== 'true') {
                     document.documentElement.classList.add('sidebar-pinned-init');
+                }
+            }
+            var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+            if (isStandalone) {
+                document.documentElement.classList.add('pwa-standalone');
+                if (window.innerWidth < 768) {
+                    document.documentElement.classList.add('pwa-standalone-mobile');
                 }
             }
         })();
@@ -221,6 +228,89 @@
                 opacity: 1 !important;
                 transform: none !important;
                 pointer-events: auto !important;
+            }
+        }
+
+        /* Bottom Bar & Bottom Sheet Khusus PWA Terinstal di Ponsel (Browser Biasa Tetap Sidebar Samping) */
+        #pwaMobileBottomNav {
+            display: none;
+        }
+
+        @media (max-width: 767px) {
+            html.pwa-standalone-mobile #toggleSidebarBtn {
+                display: none !important;
+            }
+            html.pwa-standalone-mobile #pwaMobileBottomNav {
+                display: flex !important;
+                padding-bottom: env(safe-area-inset-bottom, 0px);
+            }
+            html.pwa-standalone-mobile #pwaMainShell,
+            html.pwa-standalone-mobile #mainContent {
+                padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            html.pwa-standalone-mobile #sidebarApp {
+                top: auto !important;
+                bottom: 0 !important;
+                left: 0 !important;
+                right: 0 !important;
+                width: 100% !important;
+                min-width: 100% !important;
+                max-width: 100% !important;
+                height: auto !important;
+                max-height: 82vh !important;
+                border-right-width: 0 !important;
+                border-top-width: 1px !important;
+                border-top-left-radius: 1.5rem !important;
+                border-top-right-radius: 1.5rem !important;
+                padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)) !important;
+                box-shadow: 0 -16px 40px -10px rgba(15, 23, 42, 0.28) !important;
+            }
+            html.pwa-standalone-mobile #sidebarApp.-translate-x-full {
+                translate: 0 105% !important;
+                transform: translateY(105%) !important;
+            }
+            html.pwa-standalone-mobile #sidebarApp.translate-x-0 {
+                translate: 0 0 !important;
+                transform: translateY(0) !important;
+            }
+        }
+
+        @media (display-mode: standalone) and (max-width: 767px) {
+            #toggleSidebarBtn {
+                display: none !important;
+            }
+            #pwaMobileBottomNav {
+                display: flex !important;
+                padding-bottom: env(safe-area-inset-bottom, 0px);
+            }
+            #pwaMainShell,
+            #mainContent {
+                padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            #sidebarApp {
+                top: auto !important;
+                bottom: 0 !important;
+                left: 0 !important;
+                right: 0 !important;
+                width: 100% !important;
+                min-width: 100% !important;
+                max-width: 100% !important;
+                height: auto !important;
+                max-height: 82vh !important;
+                border-right-width: 0 !important;
+                border-top-width: 1px !important;
+                border-top-left-radius: 1.5rem !important;
+                border-top-right-radius: 1.5rem !important;
+                padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)) !important;
+                box-shadow: 0 -16px 40px -10px rgba(15, 23, 42, 0.28) !important;
+            }
+            #sidebarApp.-translate-x-full {
+                translate: 0 105% !important;
+                transform: translateY(105%) !important;
+            }
+            #sidebarApp.translate-x-0 {
+                translate: 0 0 !important;
+                transform: translateY(0) !important;
             }
         }
 
@@ -545,6 +635,14 @@
         $isLevel1Or2  = $userLevel <= 2;
         $hasAccess    = $isLevel1Or2;
         $isAdminRole  = $isLevel1Or2;
+
+        $unreadNotifCount = 0;
+        $recentNotifications = collect();
+        if ($authUser && \Illuminate\Support\Facades\Schema::hasTable('notifications')) {
+            $unreadNotifCount = $authUser->unreadNotifications()->count();
+            $recentNotifications = $authUser->notifications()->latest()->limit(8)->get();
+        }
+        $totalPendingApprovalBadge = ($jumlahCuti ?? 0) + ($jumlahCar ?? 0) + ($jumlahMpr ?? 0);
     @endphp
 
     {{-- Sidebar Navigasi Utama --}}
@@ -626,7 +724,7 @@
                         <div class="flex items-center space-x-3 min-w-0">
                             <div class="sidebar-icon-box relative w-[38px] h-[38px] rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 {{ $isCutiActive ? 'sidebar-icon-active bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25 border-transparent' : 'sidebar-icon-inactive bg-slate-100 text-slate-500 group-hover:bg-sky-50 group-hover:text-sky-600 group-hover:border-sky-300 dark:bg-slate-800/80 dark:text-slate-400 dark:group-hover:bg-slate-800 dark:group-hover:text-sky-300 group-hover:scale-105 border border-slate-200/80 dark:border-slate-700/60 dark:group-hover:border-sky-500/30' }}">
                                 <i class="fa-solid fa-calendar-check text-sm text-center"></i>
-                                @if(isset($jumlahSaranCuti) && $jumlahSaranCuti > 0)
+                                @if(isset($jumlahCuti) && $jumlahCuti > 0)
                                     <span class="absolute -top-1 -right-1 flex h-2.5 w-2.5">
                                         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
                                         <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 ring-2 ring-white dark:ring-slate-900"></span>
@@ -636,9 +734,9 @@
                             <span class="hide-on-collapse">Fasilitas CUTI</span>
                         </div>
                         <div class="flex items-center space-x-2 hide-on-collapse shrink-0">
-                            @if(isset($jumlahSaranCuti) && $jumlahSaranCuti > 0)
+                            @if(isset($jumlahCuti) && $jumlahCuti > 0)
                                 <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-xs animate-pulse">
-                                    {{ $jumlahSaranCuti }}
+                                    {{ $jumlahCuti }}
                                 </span>
                             @endif
                             <i class="fa-solid fa-chevron-down text-xs chevron-icon text-slate-400 group-hover:text-sky-600 dark:text-slate-500 dark:group-hover:text-sky-300 transition-transform"></i>
@@ -664,9 +762,9 @@
                                     <span class="w-1.5 h-1.5 rounded-full transition-all shrink-0 {{ request()->is('admin/persetujuan/cuti*') ? 'bg-sky-600 shadow-[0_0_6px_#0284c7] dark:bg-sky-400 dark:shadow-[0_0_8px_#38bdf8]' : 'bg-slate-300 group-hover/sub:bg-sky-500 dark:bg-slate-600 dark:group-hover/sub:bg-sky-400' }}"></span>
                                     <span class="hide-on-collapse">Persetujuan CUTI</span>
                                 </div>
-                                @if(isset($jumlahSaranCuti) && $jumlahSaranCuti > 0)
+                                @if(isset($jumlahCuti) && $jumlahCuti > 0)
                                     <span class="hide-on-collapse flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white shadow-xs animate-pulse">
-                                        {{ $jumlahSaranCuti }}
+                                        {{ $jumlahCuti }}
                                     </span>
                                 @endif
                             </a>
@@ -683,7 +781,7 @@
                         <div class="flex items-center space-x-3 min-w-0">
                             <div class="sidebar-icon-box relative w-[38px] h-[38px] rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 {{ $isMprActive ? 'sidebar-icon-active bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25 border-transparent' : 'sidebar-icon-inactive bg-slate-100 text-slate-500 group-hover:bg-sky-50 group-hover:text-sky-600 group-hover:border-sky-300 dark:bg-slate-800/80 dark:text-slate-400 dark:group-hover:bg-slate-800 dark:group-hover:text-sky-300 group-hover:scale-105 border border-slate-200/80 dark:border-slate-700/60 dark:group-hover:border-sky-500/30' }}">
                                 <i class="fa-solid fa-boxes-stacked text-sm text-center"></i>
-                                @if(isset($jumlahSaranMpr) && $jumlahSaranMpr > 0)
+                                @if(isset($jumlahMpr) && $jumlahMpr > 0)
                                     <span class="absolute -top-1 -right-1 flex h-2.5 w-2.5">
                                         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
                                         <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 ring-2 ring-white dark:ring-slate-900"></span>
@@ -693,9 +791,9 @@
                             <span class="hide-on-collapse">Fasilitas MPR</span>
                         </div>
                         <div class="flex items-center space-x-2 hide-on-collapse shrink-0">
-                            @if(isset($jumlahSaranMpr) && $jumlahSaranMpr > 0)
+                            @if(isset($jumlahMpr) && $jumlahMpr > 0)
                                 <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-xs animate-pulse">
-                                    {{ $jumlahSaranMpr }}
+                                    {{ $jumlahMpr }}
                                 </span>
                             @endif
                             <i class="fa-solid fa-chevron-down text-xs chevron-icon text-slate-400 group-hover:text-sky-600 dark:text-slate-500 dark:group-hover:text-sky-300 transition-transform"></i>
@@ -721,9 +819,9 @@
                                     <span class="w-1.5 h-1.5 rounded-full transition-all shrink-0 {{ request()->is('admin/persetujuan/mpr*') ? 'bg-sky-600 shadow-[0_0_6px_#0284c7] dark:bg-sky-400 dark:shadow-[0_0_8px_#38bdf8]' : 'bg-slate-300 group-hover/sub:bg-sky-500 dark:bg-slate-600 dark:group-hover/sub:bg-sky-400' }}"></span>
                                     <span class="hide-on-collapse">Persetujuan MPR</span>
                                 </div>
-                                @if(isset($jumlahSaranMpr) && $jumlahSaranMpr > 0)
+                                @if(isset($jumlahMpr) && $jumlahMpr > 0)
                                     <span class="hide-on-collapse flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white shadow-xs animate-pulse">
-                                        {{ $jumlahSaranMpr }}
+                                        {{ $jumlahMpr }}
                                     </span>
                                 @endif
                             </a>
@@ -740,7 +838,7 @@
                         <div class="flex items-center space-x-3 min-w-0">
                             <div class="sidebar-icon-box relative w-[38px] h-[38px] rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 {{ $isCarActive ? 'sidebar-icon-active bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md shadow-sky-500/25 border-transparent' : 'sidebar-icon-inactive bg-slate-100 text-slate-500 group-hover:bg-sky-50 group-hover:text-sky-600 group-hover:border-sky-300 dark:bg-slate-800/80 dark:text-slate-400 dark:group-hover:bg-slate-800 dark:group-hover:text-sky-300 group-hover:scale-105 border border-slate-200/80 dark:border-slate-700/60 dark:group-hover:border-sky-500/30' }}">
                                 <i class="fa-solid fa-file-invoice-dollar text-sm text-center"></i>
-                                @if(isset($jumlahSaranCar) && $jumlahSaranCar > 0)
+                                @if(isset($jumlahCar) && $jumlahCar > 0)
                                     <span class="absolute -top-1 -right-1 flex h-2.5 w-2.5">
                                         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
                                         <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 ring-2 ring-white dark:ring-slate-900"></span>
@@ -750,9 +848,9 @@
                             <span class="hide-on-collapse">Fasilitas CAR</span>
                         </div>
                         <div class="flex items-center space-x-2 hide-on-collapse shrink-0">
-                            @if(isset($jumlahSaranCar) && $jumlahSaranCar > 0)
+                            @if(isset($jumlahCar) && $jumlahCar > 0)
                                 <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-xs animate-pulse">
-                                    {{ $jumlahSaranCar }}
+                                    {{ $jumlahCar }}
                                 </span>
                             @endif
                             <i class="fa-solid fa-chevron-down text-xs chevron-icon text-slate-400 group-hover:text-sky-600 dark:text-slate-500 dark:group-hover:text-sky-300 transition-transform"></i>
@@ -778,9 +876,9 @@
                                     <span class="w-1.5 h-1.5 rounded-full transition-all shrink-0 {{ request()->is('admin/persetujuan/car*') ? 'bg-sky-600 shadow-[0_0_6px_#0284c7] dark:bg-sky-400 dark:shadow-[0_0_8px_#38bdf8]' : 'bg-slate-300 group-hover/sub:bg-sky-500 dark:bg-slate-600 dark:group-hover/sub:bg-sky-400' }}"></span>
                                     <span class="hide-on-collapse">Persetujuan CAR</span>
                                 </div>
-                                @if(isset($jumlahSaranCar) && $jumlahSaranCar > 0)
+                                @if(isset($jumlahCar) && $jumlahCar > 0)
                                     <span class="hide-on-collapse flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white shadow-xs animate-pulse">
-                                        {{ $jumlahSaranCar }}
+                                        {{ $jumlahCar }}
                                     </span>
                                 @endif
                             </a>
@@ -937,7 +1035,7 @@
     <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-30 opacity-0 pointer-events-none md:hidden"></div>
 
     {{-- Area Konten Utama --}}
-    <div class="flex-1 flex flex-col h-screen overflow-y-auto bg-slate-50/90 dark:bg-slate-950 transition-colors duration-200">
+    <div id="pwaMainShell" class="flex-1 flex flex-col h-screen overflow-y-auto bg-slate-50/90 dark:bg-slate-950 transition-colors duration-200">
         {{-- Header Utama Frosted Glass dengan Jam Digital & Switcher Tema --}}
         <header class="bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 px-4 sm:px-6 py-3 flex justify-between items-center gap-3 sticky top-0 z-20 shadow-2xs transition-colors">
             <div class="flex items-center space-x-3 min-w-0">
@@ -972,6 +1070,108 @@
                 </button>
 
                 @auth
+                {{-- LONCENG NOTIFIKASI PORTAL & WEB PUSH PWA --}}
+                <div class="relative" id="navbarNotifDropdownContainer">
+                    <button type="button"
+                        id="navbarNotifDropdownBtn"
+                        class="relative w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-sky-50 hover:text-sky-600 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95"
+                        title="Pusat Notifikasi"
+                        aria-expanded="false"
+                        aria-haspopup="true">
+                        <i class="fa-solid fa-bell text-sm"></i>
+                        <span id="navbarNotifBadge"
+                            data-notif-badge
+                            class="{{ $unreadNotifCount > 0 ? 'flex' : 'hidden' }} absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold items-center justify-center ring-2 ring-white dark:ring-slate-900 shadow-sm tabular-nums">
+                            {{ $unreadNotifCount > 99 ? '99+' : $unreadNotifCount }}
+                        </span>
+                    </button>
+
+                    {{-- DROPDOWN PANEL NOTIFIKASI --}}
+                    <div id="navbarNotifDropdown"
+                        class="hidden absolute right-0 mt-2.5 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xl z-50 overflow-hidden origin-top-right">
+                        <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-slate-800/60">
+                            <div class="flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs">
+                                    <i class="fa-solid fa-bell"></i>
+                                </span>
+                                <div>
+                                    <h3 class="text-xs font-extrabold text-slate-800 dark:text-slate-100 leading-tight">Notifikasi</h3>
+                                    <p class="text-[10px] text-slate-400 dark:text-slate-400 font-medium">
+                                        Status: <span data-push-status-badge class="font-bold text-sky-600 dark:text-sky-400">Memeriksa...</span>
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button"
+                                    data-push-enable-btn
+                                    class="hidden items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-mobile-screen-button text-[10px]"></i>
+                                    <span>Aktifkan</span>
+                                </button>
+                                <button type="button"
+                                    id="btnMarkAllNotifRead"
+                                    class="px-2.5 py-1 rounded-xl bg-slate-200/80 hover:bg-slate-300/80 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[10px] font-bold transition-colors cursor-pointer">
+                                    Tandai Dibaca
+                                </button>
+                            </div>
+                        </div>
+
+                        @if($hasAccess && $totalPendingApprovalBadge > 0)
+                            <div class="px-4 py-2.5 bg-rose-50/80 dark:bg-rose-950/30 border-b border-rose-100 dark:border-rose-900/50 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                <span class="font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1 mr-1">
+                                    <i class="fa-solid fa-clock text-[10px]"></i> Perlu Persetujuan:
+                                </span>
+                                @if(($jumlahCuti ?? 0) > 0)
+                                    <a href="{{ route('admin.persetujuan.cuti') }}" class="px-2 py-0.5 rounded-lg bg-rose-500 text-white font-bold hover:bg-rose-600 transition-colors">
+                                        Cuti ({{ $jumlahCuti }})
+                                    </a>
+                                @endif
+                                @if(($jumlahCar ?? 0) > 0)
+                                    <a href="{{ route('admin.persetujuan.car') }}" class="px-2 py-0.5 rounded-lg bg-rose-500 text-white font-bold hover:bg-rose-600 transition-colors">
+                                        CAR ({{ $jumlahCar }})
+                                    </a>
+                                @endif
+                                @if(($jumlahMpr ?? 0) > 0)
+                                    <a href="{{ route('admin.persetujuan.mpr') }}" class="px-2 py-0.5 rounded-lg bg-rose-500 text-white font-bold hover:bg-rose-600 transition-colors">
+                                        MPR ({{ $jumlahMpr }})
+                                    </a>
+                                @endif
+                            </div>
+                        @endif
+
+                        <div id="navbarNotifList" class="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
+                            @forelse($recentNotifications as $notifItem)
+                                @php
+                                    $nData = is_array($notifItem->data) ? $notifItem->data : [];
+                                    $nMeta = is_array($nData['meta'] ?? null) ? $nData['meta'] : [];
+                                    $nUrl = \App\Services\WebPushService::resolveTargetUrl($nMeta);
+                                    $nUnread = $notifItem->read_at === null;
+                                @endphp
+                                <a href="{{ $nUrl }}"
+                                   data-notif-item-id="{{ $notifItem->id }}"
+                                   class="block px-4 py-3 hover:bg-sky-50/60 dark:hover:bg-slate-800/70 transition-colors {{ $nUnread ? 'bg-sky-50/40 dark:bg-sky-950/20' : '' }}">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <p class="text-xs font-bold text-slate-800 dark:text-slate-100 leading-snug">{{ $nData['title'] ?? 'Notifikasi Portal' }}</p>
+                                        @if($nUnread)
+                                            <span class="mt-1 w-2 h-2 rounded-full bg-sky-500 shrink-0"></span>
+                                        @endif
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed line-clamp-2">{{ $nData['body'] ?? '' }}</p>
+                                    <span class="block text-[10px] text-slate-400 dark:text-slate-500 mt-1 font-medium">{{ $notifItem->created_at?->diffForHumans() }}</span>
+                                </a>
+                            @empty
+                                <div class="px-4 py-8 text-center">
+                                    <div class="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-2">
+                                        <i class="fa-regular fa-bell-slash text-sm"></i>
+                                    </div>
+                                    <p class="text-xs font-bold text-slate-600 dark:text-slate-300">Belum ada notifikasi</p>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">Info pengajuan &amp; persetujuan akan tampil di sini.</p>
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+
                 {{-- TOMBOL THEME SWITCHER DARK / LIGHT MODE ELEGAN --}}
                 <button type="button"
                     id="themeToggleBtn"
@@ -1377,12 +1577,237 @@
             window.__umbulanClockInterval = setInterval(updateHeaderClock, 1000);
         }
 
+        function closeNotifDropdown() {
+            const dropdown = document.getElementById('navbarNotifDropdown');
+            const btn = document.getElementById('navbarNotifDropdownBtn');
+            if (dropdown && !dropdown.classList.contains('hidden')) {
+                dropdown.classList.add('hidden');
+            }
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        }
+
+        function closePwaBottomModuleSheet() {
+            const sheet = document.getElementById('pwaBottomModuleSheet');
+            const backdrop = document.getElementById('pwaBottomSheetBackdrop');
+            if (sheet) sheet.classList.add('hidden');
+            if (backdrop) backdrop.classList.add('hidden');
+        }
+
+        function openPwaBottomModuleSheet(moduleKey) {
+            const sheet = document.getElementById('pwaBottomModuleSheet');
+            const backdrop = document.getElementById('pwaBottomSheetBackdrop');
+            if (!sheet) return;
+
+            const currentActive = !sheet.classList.contains('hidden') ? sheet.dataset.activeModule : null;
+            if (currentActive === moduleKey) {
+                closePwaBottomModuleSheet();
+                return;
+            }
+
+            if (typeof closeSidebarMobile === 'function') {
+                closeSidebarMobile();
+            }
+
+            sheet.dataset.activeModule = moduleKey;
+            sheet.querySelectorAll('[data-sheet-module]').forEach((panel) => {
+                if (panel.dataset.sheetModule === moduleKey) {
+                    panel.classList.remove('hidden');
+                } else {
+                    panel.classList.add('hidden');
+                }
+            });
+
+            sheet.classList.remove('hidden');
+            if (backdrop) backdrop.classList.remove('hidden');
+        }
+
+        function updateNotifBadgeCount(count) {
+            const badge = document.getElementById('navbarNotifBadge');
+            if (!badge) return;
+            const num = parseInt(count || 0, 10) || 0;
+            if (num > 0) {
+                badge.textContent = num > 99 ? '99+' : String(num);
+                badge.classList.remove('hidden');
+                badge.classList.add('flex');
+            } else {
+                badge.textContent = '0';
+                badge.classList.add('hidden');
+                badge.classList.remove('flex');
+            }
+        }
+
+        function renderNotifItems(items) {
+            const list = document.getElementById('navbarNotifList');
+            if (!list) return;
+            list.replaceChildren();
+
+            if (!Array.isArray(items) || items.length === 0) {
+                const emptyWrap = document.createElement('div');
+                emptyWrap.className = 'px-4 py-8 text-center';
+                emptyWrap.innerHTML = '<div class="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-2"><i class="fa-regular fa-bell-slash text-sm"></i></div>';
+                const p1 = document.createElement('p');
+                p1.className = 'text-xs font-bold text-slate-600 dark:text-slate-300';
+                p1.textContent = 'Belum ada notifikasi';
+                const p2 = document.createElement('p');
+                p2.className = 'text-[11px] text-slate-400 mt-0.5';
+                p2.textContent = 'Info pengajuan & persetujuan akan tampil di sini.';
+                emptyWrap.appendChild(p1);
+                emptyWrap.appendChild(p2);
+                list.appendChild(emptyWrap);
+                return;
+            }
+
+            items.forEach((item) => {
+                const link = document.createElement('a');
+                link.href = item.url || '/dashboard';
+                link.setAttribute('data-notif-item-id', item.id || '');
+                link.className = 'block px-4 py-3 hover:bg-sky-50/60 dark:hover:bg-slate-800/70 transition-colors' + (!item.is_read ? ' bg-sky-50/40 dark:bg-sky-950/20' : '');
+
+                const head = document.createElement('div');
+                head.className = 'flex items-start justify-between gap-2';
+
+                const titleEl = document.createElement('p');
+                titleEl.className = 'text-xs font-bold text-slate-800 dark:text-slate-100 leading-snug';
+                titleEl.textContent = item.title || 'Notifikasi Portal';
+                head.appendChild(titleEl);
+
+                if (!item.is_read) {
+                    const dot = document.createElement('span');
+                    dot.className = 'mt-1 w-2 h-2 rounded-full bg-sky-500 shrink-0';
+                    head.appendChild(dot);
+                }
+
+                const bodyEl = document.createElement('p');
+                bodyEl.className = 'text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed line-clamp-2';
+                bodyEl.textContent = item.body || '';
+
+                const timeEl = document.createElement('span');
+                timeEl.className = 'block text-[10px] text-slate-400 dark:text-slate-500 mt-1 font-medium';
+                timeEl.textContent = item.created_at_human || 'Baru saja';
+
+                link.appendChild(head);
+                link.appendChild(bodyEl);
+                link.appendChild(timeEl);
+                list.appendChild(link);
+            });
+        }
+
+        function updateBottomPendingBadges(pendingCounts) {
+            if (!pendingCounts || typeof pendingCounts !== 'object') return;
+            ['cuti', 'car', 'mpr'].forEach((mod) => {
+                const count = parseInt(pendingCounts[mod] || 0, 10) || 0;
+                document.querySelectorAll('[data-bottom-pending-badge="' + mod + '"]').forEach((el) => {
+                    if (count > 0) {
+                        el.textContent = count > 99 ? '99+' : String(count);
+                        el.classList.remove('hidden');
+                        el.classList.add('flex');
+                    } else {
+                        el.classList.add('hidden');
+                        el.classList.remove('flex');
+                    }
+                });
+            });
+        }
+
+        async function refreshNotificationsFeed() {
+            if (!document.getElementById('navbarNotifDropdownBtn')) return;
+            try {
+                const res = await fetch('/notifications/feed', {
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json' },
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                updateNotifBadgeCount(data.unread_count || 0);
+                renderNotifItems(data.items || []);
+                updateBottomPendingBadges(data.pending_counts || {});
+            } catch (_) {
+                // Abaikan bila offline
+            }
+        }
+
         if (!window.__umbulanLayoutEventsBound) {
             window.__umbulanLayoutEventsBound = true;
 
             document.addEventListener('click', function(e) {
+                const notifBtn = e.target.closest('#navbarNotifDropdownBtn');
+                if (notifBtn) {
+                    e.stopPropagation();
+                    closeNavbarProfileDropdown();
+                    const dropdown = document.getElementById('navbarNotifDropdown');
+                    if (dropdown) {
+                        const willOpen = dropdown.classList.contains('hidden');
+                        dropdown.classList.toggle('hidden');
+                        notifBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+                        if (willOpen) {
+                            refreshNotificationsFeed();
+                        }
+                    }
+                    return;
+                }
+
+                const markAllBtn = e.target.closest('#btnMarkAllNotifRead');
+                if (markAllBtn) {
+                    e.preventDefault();
+                    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                    fetch('/notifications/read-all', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrf,
+                        },
+                    }).then(() => refreshNotificationsFeed()).catch(() => {});
+                    return;
+                }
+
+                const notifItem = e.target.closest('[data-notif-item-id]');
+                if (notifItem) {
+                    const id = notifItem.getAttribute('data-notif-item-id');
+                    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                    if (id) {
+                        fetch('/notifications/' + encodeURIComponent(id) + '/read', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            keepalive: true,
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrf,
+                            },
+                        }).catch(() => {});
+                    }
+                }
+
+                const notifDropdownContainer = document.getElementById('navbarNotifDropdownContainer');
+                if (notifDropdownContainer && !notifDropdownContainer.contains(e.target)) {
+                    closeNotifDropdown();
+                }
+
+                const sheetBtn = e.target.closest('[data-pwa-bottom-sheet]');
+                if (sheetBtn) {
+                    e.preventDefault();
+                    openPwaBottomModuleSheet(sheetBtn.getAttribute('data-pwa-bottom-sheet'));
+                    return;
+                }
+
+                if (e.target.closest('#pwaBottomMenuBtn')) {
+                    e.preventDefault();
+                    closePwaBottomModuleSheet();
+                    if (typeof openSidebarMobile === 'function') {
+                        openSidebarMobile();
+                    }
+                    return;
+                }
+
+                if (e.target.id === 'pwaBottomSheetBackdrop') {
+                    e.preventDefault();
+                    closePwaBottomModuleSheet();
+                    return;
+                }
+
                 const navProfileBtn = e.target.closest('#navbarProfileDropdownBtn');
                 if (navProfileBtn) {
+                    closeNotifDropdown();
                     toggleNavbarProfileDropdown(e);
                     return;
                 }
@@ -1436,12 +1861,29 @@
 
             document.addEventListener('keydown', function(e) {
                 if (e.key === 'Escape') {
+                    closeNotifDropdown();
+                    closePwaBottomModuleSheet();
                     closeNavbarProfileDropdown();
                     closeProfileDetailModal();
                     closeSidebarMobile();
                     closeLogoutModal();
                 }
             });
+
+            window.addEventListener('umbulan:push-received', function() {
+                refreshNotificationsFeed();
+            });
+
+            document.addEventListener('turbo:load', function() {
+                closeNotifDropdown();
+                closePwaBottomModuleSheet();
+            });
+
+            setInterval(function() {
+                if (document.visibilityState === 'visible' && navigator.onLine) {
+                    refreshNotificationsFeed();
+                }
+            }, 45000);
         }
 
         document.addEventListener("DOMContentLoaded", initLayoutHandlers);
@@ -2104,6 +2546,150 @@
             }
         });
     </script>
+
+    @auth
+    {{-- SHEET AKSI MODUL BAWAH KHUSUS PWA PONSEL TERINSTAL --}}
+    <div id="pwaBottomSheetBackdrop" class="hidden fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-[2px]"></div>
+    <div id="pwaBottomModuleSheet"
+         class="hidden fixed left-3 right-3 z-40 rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/90 dark:border-slate-700/80 shadow-2xl p-4 space-y-2.5"
+         style="bottom: calc(4.65rem + env(safe-area-inset-bottom, 0px));">
+
+        {{-- Panel CUTI --}}
+        <div data-sheet-module="cuti" class="hidden space-y-2">
+            <div class="flex items-center justify-between px-1 pb-1.5 border-b border-slate-100 dark:border-slate-800">
+                <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 uppercase tracking-wider">Fasilitas CUTI</span>
+                <span class="text-[10px] font-semibold text-slate-400">Menu Cepat</span>
+            </div>
+            <a href="{{ route('cuti.create') }}" class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 hover:bg-sky-50 dark:hover:bg-sky-950/50 text-xs font-bold text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700/60">
+                <span class="flex items-center gap-2.5"><i class="fa-solid fa-paper-plane text-sky-600"></i> Ajukan Cuti / Izin</span>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+            </a>
+            <a href="{{ route('cuti.riwayat') }}" class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 hover:bg-sky-50 dark:hover:bg-sky-950/50 text-xs font-bold text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700/60">
+                <span class="flex items-center gap-2.5"><i class="fa-solid fa-clock-rotate-left text-sky-600"></i> Riwayat Pengajuan Cuti</span>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+            </a>
+            @if($hasAccess)
+                <a href="{{ route('admin.persetujuan.cuti') }}" class="flex items-center justify-between p-3 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100/70 text-xs font-bold text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-900/60">
+                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-check-double"></i> Persetujuan Cuti</span>
+                    <span data-bottom-pending-badge="cuti" class="{{ isset($jumlahCuti) && $jumlahCuti > 0 ? 'flex' : 'hidden' }} px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white">
+                        {{ $jumlahCuti ?? 0 }}
+                    </span>
+                </a>
+            @endif
+        </div>
+
+        {{-- Panel CAR --}}
+        <div data-sheet-module="car" class="hidden space-y-2">
+            <div class="flex items-center justify-between px-1 pb-1.5 border-b border-slate-100 dark:border-slate-800">
+                <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 uppercase tracking-wider">Fasilitas CAR</span>
+                <span class="text-[10px] font-semibold text-slate-400">Menu Cepat</span>
+            </div>
+            <a href="{{ route('car.create') }}" class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 hover:bg-sky-50 dark:hover:bg-sky-950/50 text-xs font-bold text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700/60">
+                <span class="flex items-center gap-2.5"><i class="fa-solid fa-paper-plane text-sky-600"></i> Ajukan CAR</span>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+            </a>
+            <a href="{{ route('car.riwayat') }}" class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 hover:bg-sky-50 dark:hover:bg-sky-950/50 text-xs font-bold text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700/60">
+                <span class="flex items-center gap-2.5"><i class="fa-solid fa-clock-rotate-left text-sky-600"></i> Riwayat Pengajuan CAR</span>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+            </a>
+            @if($hasAccess)
+                <a href="{{ route('admin.persetujuan.car') }}" class="flex items-center justify-between p-3 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100/70 text-xs font-bold text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-900/60">
+                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-check-double"></i> Persetujuan CAR</span>
+                    <span data-bottom-pending-badge="car" class="{{ isset($jumlahCar) && $jumlahCar > 0 ? 'flex' : 'hidden' }} px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white">
+                        {{ $jumlahCar ?? 0 }}
+                    </span>
+                </a>
+            @endif
+        </div>
+
+        {{-- Panel MPR --}}
+        <div data-sheet-module="mpr" class="hidden space-y-2">
+            <div class="flex items-center justify-between px-1 pb-1.5 border-b border-slate-100 dark:border-slate-800">
+                <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 uppercase tracking-wider">Fasilitas MPR</span>
+                <span class="text-[10px] font-semibold text-slate-400">Menu Cepat</span>
+            </div>
+            <a href="{{ route('mpr.create') }}" class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 hover:bg-sky-50 dark:hover:bg-sky-950/50 text-xs font-bold text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700/60">
+                <span class="flex items-center gap-2.5"><i class="fa-solid fa-paper-plane text-sky-600"></i> Ajukan MPR</span>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+            </a>
+            <a href="{{ route('mpr.riwayat') }}" class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 hover:bg-sky-50 dark:hover:bg-sky-950/50 text-xs font-bold text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700/60">
+                <span class="flex items-center gap-2.5"><i class="fa-solid fa-clock-rotate-left text-sky-600"></i> Riwayat Pengajuan MPR</span>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+            </a>
+            @if($hasAccess)
+                <a href="{{ route('admin.persetujuan.mpr') }}" class="flex items-center justify-between p-3 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100/70 text-xs font-bold text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-900/60">
+                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-check-double"></i> Persetujuan MPR</span>
+                    <span data-bottom-pending-badge="mpr" class="{{ isset($jumlahMpr) && $jumlahMpr > 0 ? 'flex' : 'hidden' }} px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white">
+                        {{ $jumlahMpr ?? 0 }}
+                    </span>
+                </a>
+            @endif
+        </div>
+    </div>
+
+    {{-- BOTTOM NAVIGATION BAR (KHUSUS USER PONSEL YANG MENGINSTALL PWA) --}}
+    <nav id="pwaMobileBottomNav"
+         aria-label="Navigasi Bawah Aplikasi"
+         class="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800/90 shadow-[0_-8px_24px_-6px_rgba(15,23,42,0.12)] items-center justify-around px-1.5 pt-1.5 pb-1.5 select-none">
+
+        <a href="{{ route('dashboard') }}"
+           class="flex-1 flex flex-col items-center justify-center py-1 rounded-2xl transition-colors {{ request()->routeIs('dashboard') ? 'text-sky-600 dark:text-sky-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 font-semibold' }}">
+            <i class="fa-solid fa-house text-base mb-0.5"></i>
+            <span class="text-[10px] leading-none">Beranda</span>
+        </a>
+
+        <button type="button"
+                data-pwa-bottom-sheet="cuti"
+                class="relative flex-1 flex flex-col items-center justify-center py-1 rounded-2xl transition-colors cursor-pointer {{ request()->routeIs('cuti.*', 'admin.persetujuan.cuti') ? 'text-sky-600 dark:text-sky-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 font-semibold' }}">
+            <div class="relative">
+                <i class="fa-solid fa-calendar-check text-base mb-0.5"></i>
+                <span data-bottom-pending-badge="cuti"
+                      class="{{ isset($jumlahCuti) && $jumlahCuti > 0 ? 'flex' : 'hidden' }} absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold items-center justify-center ring-2 ring-white dark:ring-slate-900">
+                    {{ isset($jumlahCuti) && $jumlahCuti > 99 ? '99+' : ($jumlahCuti ?? 0) }}
+                </span>
+            </div>
+            <span class="text-[10px] leading-none">CUTI</span>
+        </button>
+
+        <button type="button"
+                data-pwa-bottom-sheet="car"
+                class="relative flex-1 flex flex-col items-center justify-center py-1 rounded-2xl transition-colors cursor-pointer {{ request()->routeIs('car.*', 'admin.persetujuan.car') ? 'text-sky-600 dark:text-sky-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 font-semibold' }}">
+            <div class="relative">
+                <i class="fa-solid fa-wallet text-base mb-0.5"></i>
+                <span data-bottom-pending-badge="car"
+                      class="{{ isset($jumlahCar) && $jumlahCar > 0 ? 'flex' : 'hidden' }} absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold items-center justify-center ring-2 ring-white dark:ring-slate-900">
+                    {{ isset($jumlahCar) && $jumlahCar > 99 ? '99+' : ($jumlahCar ?? 0) }}
+                </span>
+            </div>
+            <span class="text-[10px] leading-none">CAR</span>
+        </button>
+
+        <button type="button"
+                data-pwa-bottom-sheet="mpr"
+                class="relative flex-1 flex flex-col items-center justify-center py-1 rounded-2xl transition-colors cursor-pointer {{ request()->routeIs('mpr.*', 'admin.persetujuan.mpr') ? 'text-sky-600 dark:text-sky-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 font-semibold' }}">
+            <div class="relative">
+                <i class="fa-solid fa-clipboard-list text-base mb-0.5"></i>
+                <span data-bottom-pending-badge="mpr"
+                      class="{{ isset($jumlahMpr) && $jumlahMpr > 0 ? 'flex' : 'hidden' }} absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold items-center justify-center ring-2 ring-white dark:ring-slate-900">
+                    {{ isset($jumlahMpr) && $jumlahMpr > 99 ? '99+' : ($jumlahMpr ?? 0) }}
+                </span>
+            </div>
+            <span class="text-[10px] leading-none">MPR</span>
+        </button>
+
+        <button type="button"
+                id="pwaBottomMenuBtn"
+                class="relative flex-1 flex flex-col items-center justify-center py-1 rounded-2xl transition-colors cursor-pointer text-slate-500 dark:text-slate-400 font-semibold hover:text-sky-600">
+            <div class="relative">
+                <i class="fa-solid fa-table-cells-large text-base mb-0.5"></i>
+                @if($hasAccess && $totalPendingApprovalBadge > 0)
+                    <span class="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900"></span>
+                @endif
+            </div>
+            <span class="text-[10px] leading-none">Menu</span>
+        </button>
+    </nav>
+    @endauth
 
     @stack('modals')
     @stack('scripts')

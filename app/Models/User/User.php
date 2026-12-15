@@ -416,4 +416,10 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(PengajuanCuti::class, 'user_id');
     }
+
+    // Relasi ke langganan Web Push PWA perangkat pengguna
+    public function pushSubscriptions(): HasMany
+    {
+        return $this->hasMany(PushSubscription::class, 'user_id');
+    }
 }
