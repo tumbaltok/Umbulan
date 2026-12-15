@@ -292,7 +292,7 @@
                             {{-- Dropdown Pilihan Jabatan (Single Role) --}}
                             <div class="md:col-span-2 relative" id="roleDropdownWrapper">
                                 <div class="flex items-center justify-between mb-1.5">
-                                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                                    <label id="roleLabel" onclick="document.getElementById('roleDropdownTrigger')?.focus()" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider cursor-pointer">
                                         Peran / Jabatan
                                     </label>
                                     <span class="text-[10px] text-slate-400 font-medium">* Hanya dapat memilih 1 jabatan</span>
@@ -303,8 +303,16 @@
                                     <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 z-10">
                                         <i class="fa-solid fa-briefcase text-xs"></i>
                                     </div>
-                                    <div id="roleDropdownTrigger" onclick="toggleRoleDropdown()"
-                                         class="min-h-[42px] w-full pl-9 pr-3 py-1.5 bg-slate-50 hover:bg-white border border-slate-200 rounded-xl text-slate-800 text-xs sm:text-sm cursor-pointer transition-all flex items-center justify-between gap-2 select-none hover:border-slate-300 focus-within:ring-2 focus-within:ring-sky-500 focus-within:border-sky-500 focus-within:bg-white shadow-2xs">
+                                    <div id="roleDropdownTrigger"
+                                         tabindex="0"
+                                         role="combobox"
+                                         aria-haspopup="listbox"
+                                         aria-expanded="false"
+                                         aria-controls="roleDropdownPanel"
+                                         aria-labelledby="roleLabel"
+                                         onclick="toggleRoleDropdown()"
+                                         onkeydown="handleRoleTriggerKeydown(event)"
+                                         class="min-h-[42px] w-full pl-9 pr-3 py-1.5 bg-slate-50 hover:bg-white border border-slate-200 rounded-xl text-slate-800 text-xs sm:text-sm cursor-pointer transition-all flex items-center justify-between gap-2 select-none hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 focus:bg-white focus-within:ring-2 focus-within:ring-sky-500 focus-within:border-sky-500 focus-within:bg-white shadow-2xs">
                                         <div id="selectedRolesPills" class="flex flex-wrap items-center gap-1.5 flex-1 min-w-0 py-0.5">
                                             <span id="rolePlaceholder" class="text-slate-400 text-xs sm:text-sm py-1">Pilih 1 jabatan kerja...</span>
                                         </div>
@@ -321,7 +329,7 @@
                                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                                             <i class="fa-solid fa-magnifying-glass text-xs"></i>
                                         </div>
-                                        <input type="text" id="roleSearchInput" onkeyup="filterRoleList(this.value)" placeholder="Cari nama jabatan..."
+                                        <input type="text" id="roleSearchInput" onkeyup="filterRoleList(this.value)" onkeydown="handleRoleSearchKeydown(event)" placeholder="Cari nama jabatan..."
                                                class="w-full pl-8 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 focus:bg-white transition-all">
                                         <button type="button" onclick="clearRoleSearch()" id="clearRoleSearchBtn" class="hidden absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600">
                                             <i class="fa-solid fa-circle-xmark text-xs"></i>
@@ -354,6 +362,7 @@
                                                         <input type="radio" name="role_id" value="{{ $role->id }}" data-label="{{ $role->role_name }}"
                                                                {{ $isSelected ? 'checked' : '' }}
                                                                onchange="onRoleSelectionChange(true)"
+                                                               onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.checked = true; onRoleSelectionChange(true); }"
                                                                class="border-slate-300 text-sky-600 focus:ring-sky-500 w-4 h-4 cursor-pointer role-radio">
                                                         <span class="font-medium text-slate-700 truncate">{{ $role->role_name }}</span>
                                                     </div>
@@ -631,8 +640,9 @@
 
     {{-- Logika JavaScript Formulir Registrasi --}}
     <script>
-        // Dropdown Multi-Select Peran/Jabatan
-        function toggleRoleDropdown(forceState = null) {
+        // Dropdown Single-Select Peran/Jabatan
+        function toggleRoleDropdown(forceState = null, restoreFocus = false) {
+            const trigger = document.getElementById('roleDropdownTrigger');
             const panel = document.getElementById('roleDropdownPanel');
             const chevron = document.getElementById('roleChevronIcon');
             const searchInput = document.getElementById('roleSearchInput');
@@ -644,13 +654,51 @@
 
             if (shouldOpen) {
                 panel.classList.remove('hidden');
+                if (trigger) trigger.setAttribute('aria-expanded', 'true');
                 if (chevron) chevron.classList.add('rotate-180');
                 if (searchInput) {
                     setTimeout(() => searchInput.focus(), 50);
                 }
             } else {
                 panel.classList.add('hidden');
+                if (trigger) trigger.setAttribute('aria-expanded', 'false');
                 if (chevron) chevron.classList.remove('rotate-180');
+                if (restoreFocus && trigger) {
+                    trigger.focus();
+                }
+            }
+        }
+
+        function handleRoleTriggerKeydown(event) {
+            // Abaikan jika event berasal dari tombol hapus pill di dalam trigger
+            if (event.target && event.target.closest('button')) {
+                return;
+            }
+            if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') {
+                event.preventDefault();
+                toggleRoleDropdown(true);
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                toggleRoleDropdown(false, true);
+            }
+        }
+
+        function handleRoleSearchKeydown(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                const firstVisibleRadio = document.querySelector('.role-item:not(.hidden) .role-radio');
+                if (firstVisibleRadio) {
+                    firstVisibleRadio.focus();
+                }
+            } else if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                const firstVisibleRadio = document.querySelector('.role-item:not(.hidden) .role-radio');
+                if (firstVisibleRadio) {
+                    firstVisibleRadio.focus();
+                }
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                toggleRoleDropdown(false, true);
             }
         }
 
@@ -721,7 +769,7 @@
                     </span>
                 `;
                 if (shouldClose) {
-                    toggleRoleDropdown(false);
+                    toggleRoleDropdown(false, true);
                 }
             } else {
                 pillsContainer.innerHTML = `<span id="rolePlaceholder" class="text-slate-400 text-xs sm:text-sm py-1">Pilih 1 jabatan kerja...</span>`;
@@ -776,6 +824,24 @@
         });
 
         document.addEventListener('DOMContentLoaded', function() {
+            const wrapper = document.getElementById('roleDropdownWrapper');
+            if (wrapper) {
+                wrapper.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape') {
+                        const panel = document.getElementById('roleDropdownPanel');
+                        if (panel && !panel.classList.contains('hidden')) {
+                            e.preventDefault();
+                            toggleRoleDropdown(false, true);
+                        }
+                    }
+                });
+                wrapper.addEventListener('focusout', function(e) {
+                    if (e.relatedTarget && !wrapper.contains(e.relatedTarget)) {
+                        toggleRoleDropdown(false);
+                    }
+                });
+            }
+
             onRoleSelectionChange(false);
             toggleScheduleOptions();
         });

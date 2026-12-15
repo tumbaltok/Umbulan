@@ -48,6 +48,9 @@ class UserRegistrationScheduleAndPhoneTest extends TestCase
         $response->assertDontSee('name="phone_number"', false);
         $response->assertDontSee('Nomor WhatsApp');
         $response->assertSee('type="radio" name="role_id"', false);
+        $response->assertSee('id="roleDropdownTrigger"', false);
+        $response->assertSee('tabindex="0"', false);
+        $response->assertSee('role="combobox"', false);
         $response->assertDontSee('name="roles[]"', false);
         $response->assertSee('object-contain rounded-full', false);
         $response->assertSee('schedule_type');
